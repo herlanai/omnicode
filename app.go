@@ -29,6 +29,7 @@ type app struct {
 	git                        gitPanel
 	intelligence               intelligence
 	contentSearch              contentSearch
+	globalSearch               bool
 	webPreviews                map[string]*webPreview
 	ai                         aiPanel
 	treeSelection              string
@@ -294,7 +295,13 @@ func (a *app) canQuit() bool {
 	}
 	return true
 }
+func (a *app) openGlobalSearch() {
+	a.quick = false
+	a.toggleQuick()
+	a.globalSearch = true
+}
 func (a *app) toggleQuick() {
+	a.globalSearch = false
 	a.quick = a.settingsOpen || a.schedules.open || a.database.open || !a.quick
 	a.leavePage()
 	a.query = ""
@@ -438,6 +445,9 @@ func (a *app) workspaceShortcuts(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeyW) {
 		a.closeDoc(a.active)
 	}
+	if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyF) {
+		a.openGlobalSearch()
+	}
 	if c.Shortcut(ui.Alt|ui.Shift, ui.KeyF) {
 		a.format()
 	}
@@ -479,7 +489,7 @@ func (a *app) rail(c *ui.Context) {
 				a.ai.visible = false
 			}
 		})
-		toolButton(c, "search", "search", "快速打开", !page && a.quick, a.toggleQuick)
+		toolButton(c, "search", "search", "全局搜索  ⇧⌘F", !page && a.quick, a.openGlobalSearch)
 		toolButton(c, "source-control", "git", "源代码管理", !page && a.git.visible && !a.quick, func() {
 			if page {
 				a.leavePage()
@@ -741,14 +751,18 @@ func (a *app) welcome(c *ui.Context) {
 func (a *app) quickView(c *ui.Context) {
 	ui.Column(c).Fill().Padding(28).Gap(16).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "快速打开").FontSize(20).Bold().Grow(1)
+			title := "快速打开"
+			if a.globalSearch {
+				title = "全局搜索"
+			}
+			ui.Text(c, title).FontSize(20).Bold().Grow(1)
 			iconButton(c, "dismiss-quick", "close", "关闭  Esc", func() { a.quick = false })
 		})
 		input := forma.Input(c.Key("query"), &a.query, forma.InputOptions{Placeholder: "搜索文件名或文件内容…"}).FillWidth().AutoFocus()
 		a.updateContentSearch(c)
 		var matches []string
 		for _, p := range a.index {
-			if strings.Contains(strings.ToLower(p), strings.ToLower(a.query)) {
+			if !a.globalSearch && strings.Contains(strings.ToLower(p), strings.ToLower(a.query)) {
 				matches = append(matches, p)
 				if len(matches) == 100 {
 					break
