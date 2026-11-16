@@ -18,6 +18,7 @@ type app struct {
 	recentFiles                []string
 	recentFilesCollapsed       bool
 	explorerRefresh            explorerRefresh
+	documentRefresh            documentRefresh
 	trackWorkspace             bool
 	lastWorkspace              workspaceSession
 	backupWindow               *golet.Window
@@ -349,6 +350,7 @@ func muted(c *ui.Context, text string) ui.Element {
 func (a *app) view(c *ui.Context) {
 	defer a.checkpointWorkspace()
 	a.tickExplorer(c)
+	a.tickDocuments(c)
 	a.tickGit(c)
 	a.updateIntelligence(c)
 	a.drainAI()
