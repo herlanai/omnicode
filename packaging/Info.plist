@@ -4,7 +4,7 @@
 <key>CFBundleName</key><string>Omnicode</string>
 <key>CFBundleDisplayName</key><string>Omnicode</string>
 <key>CFBundleIdentifier</key><string>dev.omnicode.editor</string>
-<key>CFBundleVersion</key><string>59</string>
+<key>CFBundleVersion</key><string>60</string>
 <key>CFBundleIconFile</key><string>OmnicodeIcon-v3.icns</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleExecutable</key><string>omnicode</string>
@@ -12,4 +12,160 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.5</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>CFBundleDocumentTypes</key>
+<array>
+  <dict>
+    <key>CFBundleTypeName</key><string>Markdown Document</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>net.daringfireball.markdown</string>
+    </array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>Plain Text Document</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.plain-text</string>
+      <string>public.json</string>
+      <string>public.xml</string>
+      <string>dev.omnicode.yaml</string>
+      <string>dev.omnicode.toml</string>
+      <string>dev.omnicode.sql</string>
+    </array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>Source Code</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.source-code</string>
+      <string>public.c-source</string>
+      <string>public.c-header</string>
+      <string>public.c++-source</string>
+      <string>public.objective-c-source</string>
+      <string>public.shell-script</string>
+      <string>public.python-script</string>
+      <string>com.sun.java-source</string>
+      <string>com.netscape.javascript-source</string>
+      <string>dev.omnicode.go-source</string>
+      <string>dev.omnicode.typescript-source</string>
+      <string>dev.omnicode.rust-source</string>
+    </array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>Web Document</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.html</string>
+      <string>public.css</string>
+    </array>
+  </dict>
+</array>
+<key>UTImportedTypeDeclarations</key>
+<array>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.go-source</string>
+    <key>UTTypeDescription</key><string>Go Source Code</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.source-code</string>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>go</string>
+      </array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.typescript-source</string>
+    <key>UTTypeDescription</key><string>TypeScript Source Code</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.source-code</string>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>ts</string>
+        <string>tsx</string>
+        <string>mts</string>
+        <string>cts</string>
+      </array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.rust-source</string>
+    <key>UTTypeDescription</key><string>Rust Source Code</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.source-code</string>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>rs</string>
+      </array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.yaml</string>
+    <key>UTTypeDescription</key><string>YAML Document</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>yaml</string>
+        <string>yml</string>
+      </array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.toml</string>
+    <key>UTTypeDescription</key><string>TOML Document</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>toml</string>
+      </array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>dev.omnicode.sql</string>
+    <key>UTTypeDescription</key><string>SQL Source Code</string>
+    <key>UTTypeConformsTo</key>
+    <array>
+      <string>public.plain-text</string>
+    </array>
+    <key>UTTypeTagSpecification</key>
+    <dict>
+      <key>public.filename-extension</key>
+      <array>
+        <string>sql</string>
+      </array>
+    </dict>
+  </dict>
+</array>
 </dict></plist>

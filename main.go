@@ -16,6 +16,21 @@ import (
 //go:embed assets/omnicode-icon.png
 var applicationIcon []byte
 
+// pendingOpens holds paths delivered through OpenFile events before the
+// main window exists; they are opened once WhenReady creates the window.
+var pendingOpens []string
+
+func openWithApp(a *app, path string) {
+	if a.win == nil {
+		pendingOpens = append(pendingOpens, path)
+		return
+	}
+	a.open(path)
+	a.win.Show()
+	a.win.Focus()
+	a.win.Invalidate()
+}
+
 func main() {
 	screenshot := flag.String("screenshot", "", "render the native UI to a PNG without opening a window")
 	preview := flag.Bool("preview", false, "open Markdown with a split preview")
@@ -40,6 +55,9 @@ func main() {
 	for _, p := range files {
 		a.open(p)
 	}
+	// macOS delivers files opened from Finder, the Dock, or "Open With"
+	// through OpenFile events instead of the command line.
+	golet.App.OnOpenFile(func(path string) { openWithApp(a, path) })
 	if d := a.current(); d != nil && d.markdown() {
 		d.preview = *preview
 	}
@@ -98,6 +116,11 @@ func main() {
 		}
 		a.win = golet.NewWindow(golet.WindowOptions{Title: "Omnicode", TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1440, Height: 900, MinWidth: 800, MinHeight: 520, BackgroundColor: "#f7f7f6", Content: ui.View(a.view)})
 		a.updateRecentDock()
+		for _, p := range pendingOpens {
+			a.open(p)
+		}
+		pendingOpens = nil
+		a.win.Invalidate()
 		a.win.OnClosed(func() {
 			if a.database.cancel != nil {
 				a.database.cancel()
