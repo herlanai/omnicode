@@ -264,9 +264,6 @@ func PromptInput(c *ui.Context, value *PromptInputState, o PromptInputOptions) u
 			actions = append(actions, native.IconButton(id+"/send", "Send message", sendIcon, submit).Width(32).Height(32).Variant(native.Ghost).TextColor(c.Theme().Background.NRGBA()).WithSurfacePainter(sendControlPaint(c), false).Disabled(strings.TrimSpace(s.buffer.String()) == "" && len(value.Attachments) == 0), native.Tooltip(id+"/send-tip", id+"/send", "发送消息"))
 		}
 		children = append(children, native.Row(id+"/actions", actions...).Gap(8))
-		if busy {
-			children = append(children, native.Text(id+"/status", "Responding…").FontSize(float64(c.Theme().FontSize)*12/14).Muted(true))
-		}
 		return native.Column(id, children...)
 	}, o.Tools).Padding(12).Gap(12).Radius(c.Theme().Radius * 20 / 16).Background(c.Theme().SurfaceHover)
 }

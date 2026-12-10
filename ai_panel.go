@@ -332,6 +332,7 @@ func (a *app) aiContent(c *ui.Context) {
 			status := forma.PromptReady
 			if p.running {
 				status = forma.PromptStreaming
+				muted(c, "Responding…").FontSize(12)
 			}
 			if p.focusPrompt {
 				p.promptRef.Focus()
