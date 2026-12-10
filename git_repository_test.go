@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 func fixtureGit(t *testing.T) string {
@@ -187,7 +187,7 @@ func TestGitNativePanel(t *testing.T) {
 	a.git.state = repositoryState{Root: "/tmp/example", Branch: "main", Files: []repositoryFile{{Path: "main.go", Index: " ", Worktree: "M"}}}
 	a.git.message = "改善欢迎信息"
 	a.git.selection = "工作区 · main.go"
-	a.git.diff = &editor.DiffState{Old: editor.NewBuffer("package main\n\nfunc greeting() string {\n    return \"Hello\"\n}\n"), New: editor.NewBuffer("package main\n\nfunc greeting() string {\n    return \"Hello, Omnicode\"\n}\n"), ExpandUnchanged: true}
+	a.git.diff = &editor.DiffState{Old: editor.NewBuffer("package main\n\nfunc greeting() string {\n    return \"Hello\"\n}\n"), New: editor.NewBuffer("package main\n\nfunc greeting() string {\n    return \"Hello, omnicode\"\n}\n"), ExpandUnchanged: true}
 	tt := ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.theme)
 		ui.Row(c).Fill().Children(func() {
@@ -242,7 +242,20 @@ func TestGitWorkspaceDividerDrag(t *testing.T) {
 	tt := ui.NewTester(a.view, 1200, 760)
 	tt.Frame()
 	nav, changes := a.sidebarWidth, a.gitChangesWidth
-	drag := func(x, delta float32) { tt.Press(x, 360); tt.Move(x+delta, 360); tt.Release(x+delta, 360); tt.Frame() }
+	drag := func(x, delta float32) {
+		t.Helper()
+		tt.Move(x, 360)
+		if tt.Cursor() != ui.CursorResizeEW {
+			t.Fatalf("divider hover cursor = %s", tt.Cursor())
+		}
+		tt.Press(x, 360)
+		tt.Move(x+delta, 360)
+		if tt.Cursor() != ui.CursorResizeEW {
+			t.Fatalf("divider drag cursor = %s", tt.Cursor())
+		}
+		tt.Release(x+delta, 360)
+		tt.Frame()
+	}
 	drag(42+nav, 45)
 	if a.sidebarWidth != nav+45 || a.gitChangesWidth != changes {
 		t.Fatalf("navigation drag: %v, %v", a.sidebarWidth, a.gitChangesWidth)

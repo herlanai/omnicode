@@ -3,10 +3,8 @@
 package main
 
 import (
-	"errors"
+	"github.com/herlanai/omnigo/omniui/plugins/pdf"
 	"image"
 )
 
-func renderPDF(path string, index int) (*image.RGBA, int, error) {
-	return nil, 0, errors.New("PDF 原生阅读器目前支持 macOS")
-}
+func renderPDF(path string, index int) (*image.RGBA, int, error) { return pdf.RenderPage(path, index) }

@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type filePrompt struct {
@@ -180,7 +180,7 @@ func (a *app) fileMenu(c *ui.Context, path string, dir, root bool) func(*ui.Menu
 			}
 		}
 		if m.Item("在文件管理器中显示").Chosen() {
-			golet.Shell.ShowItemInFolder(path)
+			desktop.Shell.ShowItemInFolder(path)
 		}
 		if !root {
 			m.Separator()
@@ -188,7 +188,7 @@ func (a *app) fileMenu(c *ui.Context, path string, dir, root bool) func(*ui.Menu
 				a.askFile("重命名", path)
 			}
 			if m.Item("移到废纸篓").Chosen() {
-				a.report(a.trashPath(path, golet.Shell.TrashItem))
+				a.report(a.trashPath(path, desktop.Shell.TrashItem))
 			}
 		}
 		m.Separator()

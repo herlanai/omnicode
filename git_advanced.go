@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type gitProgressKey struct{}
@@ -77,7 +77,7 @@ func (a *app) gitBranchMenu(m *ui.Menu, b GitBranch) {
 		}
 	}
 	if m.Item("复制分支名").Chosen() {
-		golet.Clipboard.WriteText(b.Name)
+		desktop.Clipboard.WriteText(b.Name)
 	}
 }
 func (a *app) gitReference(ref string) {
@@ -208,7 +208,7 @@ func (a *app) gitRepositoryNavigation(c *ui.Context) {
 							}
 						}
 						if m.Item("复制提交哈希").Chosen() {
-							golet.Clipboard.WriteText(v.Hash)
+							desktop.Clipboard.WriteText(v.Hash)
 						}
 					})
 				}
@@ -228,7 +228,7 @@ func (a *app) gitAdvancedMenu(m *ui.Menu) {
 		a.showGitReview(true)
 	}
 	if m.Item("在 Finder 中显示").Chosen() {
-		golet.Shell.ShowItemInFolder(a.root)
+		desktop.Shell.ShowItemInFolder(a.root)
 	}
 	if m.Item("打开内置终端").Chosen() {
 		a.openTerminal(a.root, "")
@@ -310,7 +310,7 @@ func (a *app) gitAdvancedDialog(c *ui.Context, d *gitPanelDialog) bool {
 		settingsField(c, "仓库地址", func() { forma.Input(c, &d.value).FillWidth() })
 		settingsField(c, "保存位置", func() { forma.Input(c, &d.extra).FillWidth() })
 		forma.Button(c, "选择目录").OnClick(func() {
-			paths, e := golet.Dialog.Open(golet.OpenDialogOptions{Parent: a.win, Title: "选择保存目录", Directory: true})
+			paths, e := desktop.Dialog.Open(desktop.OpenDialogOptions{Parent: a.win, Title: "选择保存目录", Directory: true})
 			if e != nil {
 				p.err = e.Error()
 			} else if len(paths) > 0 {
@@ -443,10 +443,10 @@ func (a *app) gitCommit(confirmed bool, message string) {
 }
 func (a *app) gitFileExtras(m *ui.Menu, f repositoryFile) {
 	if m.Item("在 Finder 中显示").Chosen() {
-		golet.Shell.ShowItemInFolder(filepath.Join(a.root, f.Path))
+		desktop.Shell.ShowItemInFolder(filepath.Join(a.root, f.Path))
 	}
 	if m.Item("复制相对路径").Chosen() {
-		golet.Clipboard.WriteText(f.Path)
+		desktop.Clipboard.WriteText(f.Path)
 	}
 	if m.Item("移到废纸篓…").Chosen() {
 		a.gitAsk("trash", "移到废纸篓", f.Path, "", "将此文件移到废纸篓。")
@@ -476,7 +476,7 @@ func selectedRows(m map[int]bool) []int {
 	return out
 }
 
-func copyGitText(text string) { golet.Clipboard.WriteText(text) }
+func copyGitText(text string) { desktop.Clipboard.WriteText(text) }
 
 type gitOption struct{ Value, Label string }
 

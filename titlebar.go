@@ -3,7 +3,7 @@ package main
 import (
 	"path/filepath"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 // The system supplies control insets, including changes in full-screen mode.

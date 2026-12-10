@@ -2,14 +2,73 @@ package main
 
 import (
 	"context"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
+
+func TestReferenceLocationsLeftAligned(t *testing.T) {
+	a := newApp(t.TempDir())
+	refs := &referenceResults{name: "name"}
+	for _, name := range []string{"assets.go", "omniweb/assets.go", "long/module/path/with/many/directories/long_source_file.go"} {
+		path := filepath.Join(a.root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		put(t, path, "package refs\nvar name int\n")
+		refs.locations = append(refs.locations, referenceLocation{URI: lspURI(path), Range: lspRange{Start: lspPosition{1, 4}, End: lspPosition{1, 8}}})
+	}
+	for _, width := range []int{320, 1000} {
+		v := ui.NewTester(func(c *ui.Context) { a.referencePanel(c, refs) }, width, 240)
+		for _, loc := range refs.locations {
+			name, _ := filepath.Rel(a.root, lspPath(loc.URI))
+			label := name + ":2:5"
+			row, ok := v.Find(label)
+			if !ok {
+				t.Fatal("missing reference", label)
+			}
+			found := false
+			for _, node := range v.Runtime.Surface.Accessibility() {
+				if node.Role != "text" || node.Label != label {
+					continue
+				}
+				text, ok := v.Find(node.ID)
+				if !ok || text.X != row.X+12 || text.X+text.W > row.X+row.W {
+					t.Fatalf("width=%d row=%+v text=%+v", width, row, text)
+				}
+				found = true
+			}
+			if !found {
+				t.Fatal("missing left-aligned location", label)
+			}
+			if err := v.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			if a.current().path != lspPath(loc.URI) || a.current().state.SelectedText() != "name" {
+				t.Fatal("reference jump failed", label)
+			}
+		}
+		if os.Getenv("OMNICODE_REFERENCES_SCREENSHOT") != "" {
+			if err := os.MkdirAll("artifacts", 0755); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Create("artifacts/reference-alignment.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = png.Encode(f, v.Image())
+			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
 
 func TestMethodReferencesFromContextMenu(t *testing.T) {
 	if os.Getenv("OMNICODE_LSP_TEST") != "1" {

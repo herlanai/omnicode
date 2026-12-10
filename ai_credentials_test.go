@@ -22,7 +22,7 @@ func TestDSHCommandCredentialIsolation(t *testing.T) {
 		t.Fatal("secret leaked into arguments")
 	}
 	if len(env) != 0 {
-		t.Fatal("Omnicode credentials injected into DSH")
+		t.Fatal("omnicode credentials injected into DSH")
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "dsh-runtime.yml" {
@@ -85,7 +85,7 @@ func TestDirectAPIKeyPersistenceAndCommands(t *testing.T) {
 	p.Engine, p.DSHPath = "DSH", "/bin/echo"
 	cmd, env, err := aiCommand(p, "hello", t.TempDir(), t.TempDir())
 	if err != nil || len(env) != 0 {
-		t.Fatal("Omnicode direct key injected into DSH")
+		t.Fatal("omnicode direct key injected into DSH")
 	}
 	if strings.Contains(strings.Join(cmd, " "), "direct-test-key") {
 		t.Fatal("secret in arguments")

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 	"os"
 	"path/filepath"
 	"testing"

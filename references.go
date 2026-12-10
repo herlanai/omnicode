@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 type referenceLocation struct {
@@ -52,7 +52,7 @@ func (a *app) bindReferenceMenu(d *document) {
 		if m.Item("Format Document").Disabled(filepath.Ext(d.name) != ".go" || a.git.mutating || d.state.ReadOnly).Chosen() {
 			a.formatDocument(d)
 		}
-		if w == nil || (kind != "go" && kind != "typescript") {
+		if w == nil || (kind != "go" && kind != "typescript" && kind != "python") {
 			return
 		}
 		if m.Item("Find References").Chosen() {
@@ -119,7 +119,9 @@ func (a *app) referencePanel(c *ui.Context, refs *referenceResults) {
 				label, _ = filepath.Rel(a.root, path)
 			}
 			label = fmt.Sprintf("%s:%d:%d", label, loc.Range.Start.Line+1, loc.Range.Start.Character+1)
-			action(c, label, label, func() { a.openLanguageLocation(path, loc.Range, refs.snapshots) }).FillWidth().Justify(ui.Start).Height(28).Tooltip(label)
+			action(c, label, label, func() { a.openLanguageLocation(path, loc.Range, refs.snapshots) }).FillWidth().Justify(ui.Start).AlignItems(ui.Center).Height(28).Children(func() {
+				ui.Text(c.Key("location"), label).FontSize(c.Theme().FontSize).FontWeight(500).Grow(1).MinWidth(0)
+			}).Tooltip(label)
 		}).FillWidth().Grow(1).MinHeight(0)
 	})
 }

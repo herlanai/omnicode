@@ -1,12 +1,11 @@
 """Fetch the target's pinned native libraries without executing target code."""
 import hashlib
-import json
 import pathlib
 import shutil
 import subprocess
 import sys
 
-arch, destination, module = sys.argv[1:]
+arch, destination = sys.argv[1:]
 dst = pathlib.Path(destination)
 cache = pathlib.Path('bin/runtime-cache/native')
 cache.mkdir(parents=True, exist_ok=True)
@@ -22,14 +21,6 @@ def fetch(url, digest, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(cached, target)
 
-for plugin in ('terminal', 'sqlite'):
-    manifest_path = pathlib.Path(module) / 'backend/plugins' / plugin / 'golet-plugin.json'
-    if plugin == 'sqlite' and not manifest_path.exists():
-        manifest_path = manifest_path.parent / 'internal/sqlitecore/golet-plugin.json'
-    manifest = json.loads(manifest_path.read_text())
-    for library in manifest['libraries']:
-        entry = library['files']['darwin-' + arch]
-        fetch(entry['url'], entry['sha256'], dst / entry['name'])
 ocr = dst / 'open-code-review'
 ocr.mkdir(exist_ok=True)
 for name in ('LICENSE',):
@@ -46,4 +37,4 @@ else:
     '# Open CodeReview\n\nVersion: v1.13.3. License: Apache-2.0.\n'
     'Source: https://github.com/alibaba/open-code-review/tree/v1.13.3\n'
     'Target: darwin-' + arch + '. Input SHA-256 is verified before local signing.\n'
-    'Omnicode delegates model analysis to the configured AI engine.\n')
+    'omnicode delegates model analysis to the configured AI engine.\n')

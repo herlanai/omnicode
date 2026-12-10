@@ -5,9 +5,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/terminal"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/forma"
+	"omnicode/internal/terminal"
+	"omnicode/internal/ui"
 )
 
 const maxTerminalSessions = 16

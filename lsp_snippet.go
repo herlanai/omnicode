@@ -106,7 +106,7 @@ func plainSnippet(s string) (text string, caret int, ok bool) {
 	return b.String(), caret, true
 }
 
-// Golet owns the actual insertion/undo. Only move the caret after an exact,
+// omnigo owns the actual insertion/undo. Only move the caret after an exact,
 // single completion edit, never after arbitrary typing or a server response.
 type completionInsertion struct {
 	job    languageJob

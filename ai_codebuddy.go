@@ -41,7 +41,7 @@ func codeBuddyWorkspaceArgs(workspace, prompt string, readOnly bool) ([]string, 
 	if err != nil {
 		return nil, err
 	}
-	instruction := "Omnicode authorizes reading, creating and editing files within the opened workspace: " + root + ". Use Read/Glob/Grep to inspect and Write/Edit to change files. Shell commands not pre-authorized may be denied in this non-interactive session; do not request bypassPermissions or repeat denied commands. Report any actual denial accurately and use the authorized file tools where possible."
+	instruction := "omnicode authorizes reading, creating and editing files within the opened workspace: " + root + ". Use Read/Glob/Grep to inspect and Write/Edit to change files. Shell commands not pre-authorized may be denied in this non-interactive session; do not request bypassPermissions or repeat denied commands. Report any actual denial accurately and use the authorized file tools where possible."
 	if readOnly {
 		instruction = "Answer using the selected code. You may inspect related files in " + root + " with Read, Glob or Grep. Do not modify the project."
 	}

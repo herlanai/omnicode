@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestDatabaseCreateSQL(t *testing.T) {

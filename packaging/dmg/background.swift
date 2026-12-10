@@ -19,18 +19,18 @@ func text(_ value: String, _ rect: NSRect, _ size: CGFloat, _ weight: NSFont.Wei
  (value as NSString).draw(in: rect, withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: style])
 }
 logo.draw(in: NSRect(x: 42, y: 313, width: 72, height: 72))
-text("Omnicode", NSRect(x: 128, y: 342, width: 450, height: 37), 28, .semibold, .black)
+text("omnicode", NSRect(x: 128, y: 342, width: 450, height: 37), 28, .semibold, .black)
 text("安静、专注的原生代码编辑器", NSRect(x: 130, y: 315, width: 450, height: 24), 14, .regular, .darkGray)
 NSColor(calibratedWhite: 0.87, alpha: 1).setStroke()
 let divider = NSBezierPath()
 divider.move(to: NSPoint(x: 48, y: 289)); divider.line(to: NSPoint(x: 592, y: 289)); divider.lineWidth = 1; divider.stroke()
-text("将 Omnicode 拖到 Applications，即可安装", NSRect(x: 35, y: 238, width: 570, height: 27), 16, .medium, .darkGray, centered: true)
+text("将 omnicode 拖到 Applications，即可安装", NSRect(x: 35, y: 238, width: 570, height: 27), 16, .medium, .darkGray, centered: true)
 let arrow = NSBezierPath()
 arrow.move(to: NSPoint(x: 296, y: 168)); arrow.line(to: NSPoint(x: 344, y: 168))
 arrow.move(to: NSPoint(x: 334, y: 178)); arrow.line(to: NSPoint(x: 344, y: 168)); arrow.line(to: NSPoint(x: 334, y: 158))
 arrow.lineWidth = 2; arrow.lineCapStyle = .round; arrow.lineJoinStyle = .round
 NSColor(calibratedWhite: 0.55, alpha: 1).setStroke(); arrow.stroke()
-text("安装完成后，从 Applications 打开 Omnicode", NSRect(x: 35, y: 37, width: 570, height: 23), 12, .regular, .gray, centered: true)
+text("安装完成后，从 Applications 打开 omnicode", NSRect(x: 35, y: 37, width: 570, height: 23), 12, .regular, .gray, centered: true)
 NSGraphicsContext.restoreGraphicsState()
 guard let data = bitmap.representation(using: .png, properties: [:]) else { fatalError("PNG encoding failed") }
 try data.write(to: URL(fileURLWithPath: args[2]))

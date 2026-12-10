@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 type contentHit struct {

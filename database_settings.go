@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/ui"
 )
 
 func (a *app) deleteDatabaseConnection(conn dbConnection) {
@@ -12,7 +12,7 @@ func (a *app) deleteDatabaseConnection(conn dbConnection) {
 	if p.busy {
 		return
 	}
-	answer, err := golet.Dialog.Message(golet.MessageOptions{Parent: a.win, Message: "移除连接「" + conn.Name + "」？", Detail: "数据库和数据文件会保留。", Buttons: []string{"取消", "移除"}, DefaultButton: 0, CancelButton: 0})
+	answer, err := desktop.Dialog.Message(desktop.MessageOptions{Parent: a.win, Message: "移除连接「" + conn.Name + "」？", Detail: "数据库和数据文件会保留。", Buttons: []string{"取消", "移除"}, DefaultButton: 0, CancelButton: 0})
 	if err != nil {
 		p.err = err.Error()
 		return

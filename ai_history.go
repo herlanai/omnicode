@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 type storedAIMessage struct {
@@ -17,12 +17,15 @@ type storedAIMessage struct {
 	Text string `json:"text"`
 }
 type storedAIChat struct {
-	Selection *aiSelection      `json:"selection,omitempty"`
-	Messages  []storedAIMessage `json:"messages"`
-	Draft     string            `json:"draft"`
-	Engine    string            `json:"engine"`
-	Error     string            `json:"error,omitempty"`
-	Running   bool              `json:"running,omitempty"`
+	Context     aiContext         `json:"context,omitempty"`
+	Queue       []aiQueuedRequest `json:"queue,omitempty"`
+	QueuePaused bool              `json:"queuePaused,omitempty"`
+	Selection   *aiSelection      `json:"selection,omitempty"`
+	Messages    []storedAIMessage `json:"messages"`
+	Draft       string            `json:"draft"`
+	Engine      string            `json:"engine"`
+	Error       string            `json:"error,omitempty"`
+	Running     bool              `json:"running,omitempty"`
 }
 type aiHistoryEntry struct {
 	ID, Title string
@@ -78,7 +81,7 @@ func (a *app) saveAISession(p *aiSession, force bool) bool {
 	if !force && time.Since(p.lastSaved) < 500*time.Millisecond {
 		return true
 	}
-	if len(p.messages) == 0 && strings.TrimSpace(p.draft) == "" && p.chatID == "" && p.selection == nil {
+	if len(p.messages) == 0 && strings.TrimSpace(p.draft) == "" && p.chatID == "" && p.selection == nil && len(p.context.Attachments) == 0 && len(p.queue.Items) == 0 {
 		p.dirty = false
 		return true
 	}
@@ -97,7 +100,7 @@ func (a *app) saveAISession(p *aiSession, force bool) bool {
 		}
 		p.chatID = hex.EncodeToString(id[:])
 	}
-	chat := storedAIChat{Selection: p.selection, Draft: p.draft, Engine: p.engine, Error: p.err, Running: p.running}
+	chat := storedAIChat{Selection: p.selection, Context: p.context.Snapshot(), Queue: p.queue.snapshot(), QueuePaused: p.queue.Paused, Draft: p.draft, Engine: p.engine, Error: p.err, Running: p.running}
 	title := p.draft
 	for _, m := range p.messages {
 		chat.Messages = append(chat.Messages, storedAIMessage{m.role, m.text})
@@ -142,6 +145,10 @@ func (a *app) restoreAIChat(root, id string) {
 
 func (p *aiSession) applyStoredChat(root, id string, chat storedAIChat) {
 	p.selection = chat.Selection
+	p.context = chat.Context.Snapshot()
+	p.contextOpen = false
+	p.queue.restore(chat.Queue)
+	p.queuedLaunch = nil
 	p.progress = ""
 	p.activities = nil
 	p.messages = nil
@@ -152,6 +159,9 @@ func (p *aiSession) applyStoredChat(root, id string, chat storedAIChat) {
 	p.root = root
 	p.draft = chat.Draft
 	p.engine = chat.Engine
+	if p.engine == "Omnicode" {
+		p.engine = builtinEngine
+	}
 	p.err = chat.Error
 	p.storageErr = ""
 	p.dirty = false

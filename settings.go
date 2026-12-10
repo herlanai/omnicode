@@ -8,10 +8,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/terminal"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/terminal"
+	"omnicode/internal/ui"
 )
 
 type modelProfile struct {
@@ -84,6 +84,9 @@ func (s *projectStore) settings() (preferences, error) {
 		err = json.Unmarshal([]byte(rows.Values[0][0].(string)), &p)
 	}
 	if err == nil {
+		if p.Engine == "Omnicode" {
+			p.Engine = builtinEngine
+		}
 		err = p.validate()
 	}
 	if err == nil {

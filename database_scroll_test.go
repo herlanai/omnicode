@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
-	"github.com/HyperparameterSI/golet/backend/ui"
 	"image/png"
+	"omnicode/internal/ui"
 	"os"
 	"testing"
 )

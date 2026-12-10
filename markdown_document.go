@@ -7,10 +7,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/markdown"
-	"github.com/HyperparameterSI/golet/backend/ui/markdown/parser"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
+	"omnicode/internal/editor"
+	"omnicode/internal/markdown"
+	"omnicode/internal/ui"
 )
 
 type markdownHeading struct {
@@ -36,14 +38,26 @@ func (d *document) updateMarkdown() {
 	m.source = d.state.Buffer.String()
 	m.characters = utf8.RuneCountInString(m.source)
 	m.headings = nil
-	parsed := parser.Parse(m.source)
-	for i := 0; i < parsed.Len(); i++ {
-		b := parsed.Block(i)
-		if b.Kind == parser.Heading {
-			title := parser.PlainText(parsed.Inlines(i))
-			m.headings = append(m.headings, markdownHeading{title, markdown.Slug(title), b.Level, b.Start})
+	data := []byte(m.source)
+	parsed := goldmark.DefaultParser().Parse(text.NewReader(data))
+	_ = ast.Walk(parsed, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		h, ok := node.(*ast.Heading)
+		if !entering || !ok {
+			return ast.WalkContinue, nil
 		}
-	}
+		title := string(h.Text(data))
+		offset := 0
+		if h.Lines().Len() > 0 {
+			offset = h.Lines().At(0).Start
+			// Heading segments begin after the marker; source navigation targets
+			// the beginning of the physical line, including ATX indentation.
+			for offset > 0 && data[offset-1] != '\n' {
+				offset--
+			}
+		}
+		m.headings = append(m.headings, markdownHeading{title, markdown.Slug(title), h.Level, offset})
+		return ast.WalkContinue, nil
+	})
 }
 func (a *app) markdownContent(c *ui.Context, d *document) {
 	d.updateMarkdown()
@@ -171,7 +185,6 @@ func (a *app) markdownPreview(c *ui.Context, d *document) {
 	})
 }
 func (a *app) openMarkdownLink(c *ui.Context, d *document, dest string) {
-	fmt.Println("MD LINK", dest)
 	u, err := url.Parse(dest)
 	if err != nil {
 		a.report(err)

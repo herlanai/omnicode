@@ -5,8 +5,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 const documentRefreshInterval = 500 * time.Millisecond

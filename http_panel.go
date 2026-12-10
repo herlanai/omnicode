@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 const httpExample = `@baseUrl = http://localhost:8080
@@ -167,7 +167,7 @@ func (a *app) httpContent(c *ui.Context, d *document) {
 				a.report(err)
 				return
 			}
-			golet.Clipboard.WriteText(command)
+			desktop.Clipboard.WriteText(command)
 			a.notice = "已复制 cURL 命令"
 		})
 

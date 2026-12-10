@@ -36,7 +36,7 @@ func bundledOCR(root string) (string, error) {
 	p := filepath.Join(root, "open-code-review", name)
 	info, err := os.Stat(p)
 	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode()&0111 == 0) {
-		return "", errors.New("内置 Open CodeReview 文件缺失或不可执行，请重新安装最新 Omnicode 安装包")
+		return "", errors.New("内置 Open CodeReview 文件缺失或不可执行，请重新安装最新 omnicode 安装包")
 	}
 	return p, nil
 }

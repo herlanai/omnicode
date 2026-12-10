@@ -11,12 +11,19 @@ import (
 	"strings"
 	"time"
 
-	dshgo "github.com/HyperparameterSI/golet/backend/plugins/dsh-go"
+	dshgo "github.com/herlanai/omnigo/omniui/plugins/dsh-go"
 )
 
-const builtinEngine = "Omnicode"
+const builtinEngine = "omnicode"
 
 func builtinConversation(p preferences, workspace string, readOnly bool) (*dshgo.Conversation, func(), error) {
+	return builtinConversationContext(context.Background(), p, workspace, readOnly)
+}
+
+func builtinConversationContext(ctx context.Context, p preferences, workspace string, readOnly bool) (*dshgo.Conversation, func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	if p.DefaultModel < 0 || p.DefaultModel >= len(p.Models) {
 		return nil, nil, fmt.Errorf("请在设置中选择默认模型")
 	}
@@ -26,7 +33,7 @@ func builtinConversation(p preferences, workspace string, readOnly bool) (*dshgo
 	}
 	key := strings.TrimSpace(m.APIKey)
 	if key == "" {
-		key = configuredKey(m.KeyEnv)
+		key = configuredKeyContext(ctx, m.KeyEnv)
 	}
 	if key == "" {
 		return nil, nil, fmt.Errorf("请在设置 → AI 引擎中填写模型 API Key")
@@ -45,7 +52,7 @@ func builtinConversation(p preferences, workspace string, readOnly bool) (*dshgo
 	}
 	conversation, err := dshgo.New(dshgo.Options{
 		Adapter: adapter, Model: m.Model,
-		System: "你是 Omnicode 内置代码助手。使用工具检查工作区，遵循用户指定的文件范围。用中文回答。修改文件前先读取并理解其内容。工具中的路径必须相对于工作区。工具没有提供的能力不可假称已经执行。",
+		System: "你是 omnicode 内置代码助手。使用工具检查工作区，遵循用户指定的文件范围。用中文回答。修改文件前先读取并理解其内容。工具中的路径必须相对于工作区。工具没有提供的能力不可假称已经执行。",
 		Tools:  builtinTools(root, readOnly), MaxSteps: 32, MaxToolCalls: 64, MaxTokens: 8192,
 		MaxTurnBytes: 2 << 20, MaxHistoryBytes: 4 << 20, Timeout: 10 * time.Minute,
 	})

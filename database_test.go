@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/sqlite"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"github.com/herlanai/omnigo/omniui/plugins/sqlite"
+	"omnicode/internal/ui"
 )
 
 func testDB(t *testing.T) dbConnection {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.sqlite")
-	db, e := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+	db, e := sqlite.Open(context.Background(), path, sqlite.Options{})
 	if e != nil {
 		t.Fatal(e)
 	}

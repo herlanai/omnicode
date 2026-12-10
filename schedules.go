@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 const scheduleTable = `CREATE TABLE IF NOT EXISTS scheduled_tasks (
@@ -211,7 +211,7 @@ func (a *app) dispatchSchedule(t scheduledTask, now time.Time, due int64) {
 		a.schedules.err = err.Error()
 		return
 	}
-	if res.Changes == 0 {
+	if res.RowsAffected == 0 {
 		a.schedules.poll = time.Time{}
 		return
 	}

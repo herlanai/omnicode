@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 const explorerMatchLimit = 100

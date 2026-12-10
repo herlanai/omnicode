@@ -5,8 +5,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 type vimRegister struct {

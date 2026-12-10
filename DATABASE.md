@@ -1,14 +1,14 @@
 # 原生数据库管理
 
-点击左侧工具条中 HTTP 请求图标上方的数据库图标。页面使用 Golet 原生 UI、Forma 表单和按钮、原生 SQL 编辑器与可横向滚动/调整列宽的结果表格。
+点击左侧工具条中 HTTP 请求图标上方的数据库图标。页面使用 omnigo 原生 UI、Forma 表单和按钮、原生 SQL 编辑器与可横向滚动/调整列宽的结果表格。
 
 ## 连接
 
 - MySQL：填写主机、端口、用户名、密码和数据库名称；可启用 TLS 证书验证。使用纯 Go `go-sql-driver/mysql`，不依赖 MySQL 命令行。
-- SQLite：选择已有文件，或新建 SQLite 文件。使用已随应用打包的 Golet SQLite 插件，通过 Go API 调用，不依赖 sqlite3 命令行。
+- SQLite：选择已有文件，或新建 SQLite 文件。使用 omnigo 的纯 Go SQLite 插件，通过 Go API 调用，不依赖 sqlite3 命令行或 SQLite 动态库。
 - Cloudflare D1：填写 Account ID、Database ID 和 API Token。使用 [Cloudflare 官方 raw SQL API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/raw/)，无需 Wrangler；Token 需要目标账户的 D1 Read 权限，修改操作需要 D1 Edit 权限。
 
-连接名称、参数、密码/API Token 和最近 20 条 SQL 历史保存在本机 Omnicode 的权限为 0600 的配置数据库中；凭据不是加密存储。密码输入框隐藏内容，连接错误会移除凭据。
+连接名称、参数、密码/API Token 和最近 20 条 SQL 历史保存在本机 omnicode 的权限为 0600 的配置数据库中；凭据不是加密存储。密码输入框隐藏内容，连接错误会移除凭据。
 
 ## 使用
 

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -207,12 +208,22 @@ func lspRuntime() (string, string) {
 		return filepath.Join(res, "lsp"), filepath.Join(res, "pi/bin/node")
 	}
 	cwd, _ := os.Getwd()
+	arch := runtime.GOARCH
+	if arch == "amd64" {
+		arch = "x86_64"
+	}
+	built := filepath.Join(cwd, "bin", "macos-"+arch)
+	if _, err := os.Stat(filepath.Join(built, "lsp-runtime", ".manifest")); err == nil {
+		return filepath.Join(built, "lsp-runtime"), filepath.Join(built, "pi-runtime/bin/node")
+	}
 	return filepath.Join(cwd, "bin/lsp-runtime"), filepath.Join(cwd, "bin/pi-runtime/bin/node")
 }
 func lspLanguage(path string) (server, language string) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".go":
 		return "go", "go"
+	case ".py", ".pyi":
+		return "python", "python"
 	case ".js", ".mjs", ".cjs":
 		return "typescript", "javascript"
 	case ".jsx":
@@ -246,6 +257,9 @@ func startLSP(ctx context.Context, kind, root string, notify func(string, json.R
 		if kind == "typescript" {
 			entry = filepath.Join(runtime, "node_modules/typescript-language-server/lib/cli.mjs")
 		}
+		if kind == "python" {
+			entry = filepath.Join(runtime, "node_modules/pyright/langserver.index.js")
+		}
 		cmd = exec.CommandContext(ctx, node, entry, "--stdio")
 	}
 	configureAIProcess(cmd)
@@ -274,7 +288,7 @@ func startLSP(ctx context.Context, kind, root string, notify func(string, json.R
 	if kind == "go" {
 		options = map[string]any{"completeUnimported": false, "usePlaceholders": false, "staticcheck": true}
 	}
-	params := map[string]any{"processId": os.Getpid(), "rootUri": lspURI(root), "workspaceFolders": []any{map[string]any{"uri": lspURI(root), "name": filepath.Base(root)}}, "clientInfo": map[string]any{"name": "Omnicode"}, "initializationOptions": options, "capabilities": map[string]any{"general": map[string]any{"positionEncodings": []string{"utf-16"}}, "textDocument": map[string]any{"definition": map[string]any{"linkSupport": true}, "completion": map[string]any{"completionItem": map[string]any{"snippetSupport": false, "documentationFormat": []string{"plaintext"}}}, "hover": map[string]any{"contentFormat": []string{"plaintext"}}, "publishDiagnostics": map[string]any{"versionSupport": true}}}}
+	params := map[string]any{"processId": os.Getpid(), "rootUri": lspURI(root), "workspaceFolders": []any{map[string]any{"uri": lspURI(root), "name": filepath.Base(root)}}, "clientInfo": map[string]any{"name": "omnicode"}, "initializationOptions": options, "capabilities": map[string]any{"general": map[string]any{"positionEncodings": []string{"utf-16"}}, "textDocument": map[string]any{"definition": map[string]any{"linkSupport": true}, "completion": map[string]any{"completionItem": map[string]any{"snippetSupport": false, "documentationFormat": []string{"plaintext"}}}, "hover": map[string]any{"contentFormat": []string{"plaintext"}}, "publishDiagnostics": map[string]any{"versionSupport": true}}}}
 	var result struct {
 		Capabilities struct {
 			PositionEncoding string `json:"positionEncoding"`
@@ -287,5 +301,16 @@ func startLSP(ctx context.Context, kind, root string, notify func(string, json.R
 		return nil, fmt.Errorf("unsupported LSP encoding")
 	}
 	e = rpc.notification("initialized", map[string]any{})
+	if e == nil && kind == "python" {
+		python := map[string]any{"analysis": map[string]any{"autoSearchPaths": true, "diagnosticMode": "openFilesOnly", "autoImportCompletions": false}}
+		for _, name := range []string{".venv", "venv"} {
+			path := filepath.Join(root, name, "bin", "python")
+			if info, err := os.Stat(path); err == nil && !info.IsDir() && info.Mode()&0111 != 0 {
+				python["pythonPath"] = path
+				break
+			}
+		}
+		e = rpc.notification("workspace/didChangeConfiguration", map[string]any{"settings": map[string]any{"python": python}})
+	}
 	return rpc, e
 }

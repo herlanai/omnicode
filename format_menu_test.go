@@ -1,9 +1,9 @@
 package main
 
 import (
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
 	"go/format"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 	"testing"
 )
 

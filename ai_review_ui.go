@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 func (a *app) hasPendingAI() bool {
@@ -85,8 +85,10 @@ func (a *app) showAIDiff(change aiChange) {
 		return
 	}
 	state := &editor.DiffState{Old: editor.NewBuffer(diffAIText(change.Before)), New: editor.NewBuffer(diffAIText(change.After)), ExpandUnchanged: true}
-	var window *golet.Window
-	window = golet.NewWindow(golet.WindowOptions{Title: change.label(), TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1000, Height: 720, MinWidth: 650, MinHeight: 420, Content: ui.View(func(c *ui.Context) {
+	regions := aiFeedbackRegions(change)
+	selectedRegion, feedback, feedbackStatus := regions[0].Label, "", ""
+	var window *desktop.Window
+	window = desktop.NewWindow(desktop.WindowOptions{Title: change.label(), TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1000, Height: 720, MinWidth: 650, MinHeight: 420, Content: ui.View(func(c *ui.Context) {
 		c.SetTheme(a.theme)
 		c.After(200 * time.Millisecond)
 		ui.Column(c).Fill().Children(func() {
@@ -107,6 +109,35 @@ func (a *app) showAIDiff(change aiChange) {
 				}
 			})
 			editor.DiffView(c, state).Fill()
+			ui.Column(c.Key("review-feedback")).FillWidth().Padding(10).Gap(6).Children(func() {
+				labels := make([]string, len(regions))
+				for i, region := range regions {
+					labels[i] = region.Label
+				}
+				forma.Select(c.Key("region"), &selectedRegion, labels).FillWidth()
+				ui.TextAreaBase(c.Key("feedback"), &feedback).FillWidth().Height(64).Placeholder("指出选中变更的问题和期望行为…")
+				ui.Row(c).FillWidth().Gap(8).Children(func() {
+					forma.Button(c, "加入 AI 草稿").Disabled(p.running || p.review != r || strings.TrimSpace(feedback) == "").OnClick(func() {
+						for _, region := range regions {
+							if region.Label != selectedRegion {
+								continue
+							}
+							if err := stageAIReviewFeedback(p, r, change, region, feedback); err != nil {
+								feedbackStatus = err.Error()
+								return
+							}
+							feedback = ""
+							feedbackStatus = "已加入草稿；请先处理待审批变更，再发送反馈。"
+							if !r.Approval {
+								feedbackStatus = "已加入 AI 草稿，尚未发送。"
+							}
+							a.saveAISession(p, true)
+							return
+						}
+					})
+					muted(c, feedbackStatus).FontSize(12).Wrap()
+				})
+			})
 		})
 	})})
 }

@@ -8,10 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 func backupDiff(path string, current, saved *aiFile) *editor.DiffState {
@@ -36,7 +36,7 @@ func (a *app) presentBackupWindow() {
 		w.Invalidate()
 		return
 	}
-	w := golet.NewWindow(golet.WindowOptions{Title: "AI 修改备份", TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1180, Height: 760, MinWidth: 760, MinHeight: 450, Content: ui.View(a.backupView)})
+	w := desktop.NewWindow(desktop.WindowOptions{Title: "AI 修改备份", TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1180, Height: 760, MinWidth: 760, MinHeight: 450, Content: ui.View(a.backupView)})
 	a.backupWindow = w
 	w.OnClosed(func() {
 		if a.backupWindow == w {
@@ -60,6 +60,9 @@ func (a *app) backupView(c *ui.Context) {
 	c.SetTheme(a.theme)
 	ui.Column(c).Fill().Background(a.theme.Background).Children(func() {
 		childTitlebar(c, "AI 修改备份", func() {
+			iconButton(c, "refresh-backups", "refresh", "刷新备份", func() {
+				a.showAIBackups(b.path, b.project)
+			}).Size(28, 28).Padding(5)
 			if b.selected == nil {
 				return
 			}
@@ -85,10 +88,25 @@ func (a *app) backupView(c *ui.Context) {
 			})
 		})
 		if b.err != "" {
-			ui.Text(c, b.err).TextColor(c.Theme().Danger).Padding(8, 12).Wrap()
+			ui.Column(c).FillWidth().Padding(8, 12).Children(func() {
+				ui.Text(c, b.err).TextColor(c.Theme().Danger).Wrap()
+			})
 		}
 		if len(b.versions) == 0 {
-			muted(c, "暂无 AI 审批前的备份").Padding(16)
+			ui.Column(c.Key("backup-empty")).FillWidth().Padding(24).Gap(10).Children(func() {
+				if b.err != "" {
+					ui.Text(c, "未能加载备份").Bold()
+					muted(c, "请检查上方错误后刷新重试。").Wrap()
+					return
+				}
+				ui.Text(c, "暂无 AI 审批前的备份").Bold()
+				if b.path != "" {
+					muted(c, compactPath(b.path)).Wrap()
+				}
+				muted(c, "批准 AI 对已有文件的修改或删除时，会自动保存修改前的版本。").Wrap()
+				muted(c, "选择左侧版本可对比当前文件与备份，并恢复内容；已删除的文件也可以找回。").Wrap()
+				muted(c, "新建文件、手动保存及“完全控制”模式不生成审批备份。").Wrap()
+			})
 			return
 		}
 		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
@@ -103,7 +121,7 @@ func (a *app) backupView(c *ui.Context) {
 					if b.selected != nil && b.selected.id == v.id {
 						bg = c.Theme().Sidebar.Mix(c.Theme().Accent, 0.14)
 					}
-					ui.Button(c.Key(fmt.Sprint(v.id)), "").FillWidth().Height(50).Padding(6, 8).Border(0, ui.Transparent).Radius(6).Background(bg).Label(label).Tooltip(label).OnClick(func() {
+					ui.Button(c.Key(fmt.Sprint(v.id)), "").FillWidth().Height(50).Padding(6, 8).Justify(ui.Start).Border(0, ui.Transparent).Radius(6).Background(bg).Label(label).Tooltip(label).OnClick(func() {
 						if err := a.selectAIBackup(v); err != nil {
 							b.err = err.Error()
 						}

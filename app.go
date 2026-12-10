@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type app struct {
@@ -21,7 +21,7 @@ type app struct {
 	documentRefresh            documentRefresh
 	trackWorkspace             bool
 	lastWorkspace              workspaceSession
-	backupWindow               *golet.Window
+	backupWindow               *desktop.Window
 	backups                    backupBrowser
 	fileFilter                 explorerFilter
 	schedules                  schedulePanel
@@ -39,7 +39,7 @@ type app struct {
 	settingsTab, settingsError string
 	modelEdit                  int
 	systemDark                 bool
-	tray                       *golet.Tray
+	tray                       *desktop.Tray
 	projects                   *projectStore
 	recent                     []recentProject
 	terminal                   terminalPanel
@@ -47,7 +47,7 @@ type app struct {
 	fileClipboard              fileClipboard
 	focusEditor                bool
 	codeTheme                  *editor.Theme
-	win                        *golet.Window
+	win                        *desktop.Window
 	root                       string
 	folders                    []*workspaceFolder
 	expanded                   map[string]bool
@@ -174,7 +174,7 @@ func (a *app) newFile() {
 	a.active = len(a.docs) - 1
 }
 func (a *app) pick(directory bool) {
-	paths, err := golet.Dialog.Open(golet.OpenDialogOptions{Parent: a.win, Title: map[bool]string{true: "打开文件夹", false: "打开文件"}[directory], Directory: directory, Multiple: !directory})
+	paths, err := desktop.Dialog.Open(desktop.OpenDialogOptions{Parent: a.win, Title: map[bool]string{true: "打开文件夹", false: "打开文件"}[directory], Directory: directory, Multiple: !directory})
 	a.report(err)
 	for _, p := range paths {
 		if directory {
@@ -191,7 +191,7 @@ func (a *app) save(d *document, as bool) bool {
 	path := d.path
 	if path == "" || as {
 		var err error
-		path, err = golet.Dialog.Save(golet.SaveDialogOptions{Parent: a.win, Title: "保存文件", DefaultPath: filepath.Join(a.root, d.name), CreateDirectories: true})
+		path, err = desktop.Dialog.Save(desktop.SaveDialogOptions{Parent: a.win, Title: "保存文件", DefaultPath: filepath.Join(a.root, d.name), CreateDirectories: true})
 		a.report(err)
 		if err != nil || path == "" {
 			return false
@@ -219,7 +219,7 @@ func (a *app) canClose(d *document) bool {
 	if d.path != "" && a.writeAuto(d) {
 		return true
 	}
-	r, err := golet.Dialog.Message(golet.MessageOptions{Parent: a.win, Type: golet.MessageWarning, Message: "保存对 " + d.name + " 的修改？", Detail: "关闭后，未保存的修改将丢失。", Buttons: []string{"保存", "取消", "不保存"}, DefaultButton: 0, CancelButton: 1, DestructiveButtons: []int{2}})
+	r, err := desktop.Dialog.Message(desktop.MessageOptions{Parent: a.win, Type: desktop.MessageWarning, Message: "保存对 " + d.name + " 的修改？", Detail: "关闭后，未保存的修改将丢失。", Buttons: []string{"保存", "取消", "不保存"}, DefaultButton: 0, CancelButton: 1, DestructiveButtons: []int{2}})
 	if err != nil {
 		a.report(err)
 		return false
@@ -408,7 +408,15 @@ func (a *app) view(c *ui.Context) {
 			if showSidebar {
 				a.workspaceSplit(c, &a.sidebarWidth, func() { side(c) }, func() { body(c) }).Grow(1).Shrink(1).MinWidth(0).FillHeight()
 			} else {
-				body(c)
+				// Match sidebarPanel's shell inset so collapsing does not move
+				// the content edge against the activity rail.
+				ui.Box(c.Key("collapsed-workspace")).Grow(1).Shrink(1).MinWidth(0).FillHeight().Padding(0, 0, 0, 6).Background(a.theme.Surface).Children(func() {
+					ui.Box(c.Key("content")).Fill().MinWidth(0).Clip().Children(func() {
+						body(c)
+						// Keep the shell corner above individual page backgrounds.
+						ui.Icon(c.Key("workspace-corner"), workspaceCorner).Size(12, 12).TextColor(a.theme.Surface).Absolute().Top(0)
+					})
+				})
 			}
 		})
 		if !a.settingsOpen && !a.schedules.open && !a.database.open {
@@ -478,7 +486,7 @@ func (a *app) workspaceSplit(c *ui.Context, width *float32, left, right func()) 
 }
 
 func (a *app) rail(c *ui.Context) {
-	ui.Column(c).Width(42).FillHeight().Padding(8, 4).Gap(7).Background(a.theme.Surface).AlignItems(ui.Center).Children(func() {
+	ui.Column(c.Key("activity-rail")).Width(42).MinWidth(42).MaxWidth(42).FillHeight().Padding(8, 4).Gap(7).Background(a.theme.Surface).AlignItems(ui.Center).Children(func() {
 		w, _ := c.Size()
 		page := a.settingsOpen || a.schedules.open || a.database.open
 		explorer := !page && a.sidebar && (!a.ai.visible || w >= 1100) && !a.quick && !a.git.visible
@@ -714,40 +722,42 @@ func (a *app) content(c *ui.Context) {
 	})
 }
 func (a *app) welcome(c *ui.Context) {
-	ui.Column(c).Fill().Center().Gap(16).Children(func() {
-		title := "Omnicode"
-		if a.root != "" {
-			title = filepath.Base(a.root)
-		}
-		ui.Row(c).Width(320).MaxWidth(320).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(38, 38).Radius(9).Background(a.theme.Sidebar).Center().Children(func() { icon(c, "code", 21) })
-			ui.Text(c, title).FontSize(21).Bold().MinWidth(0).MaxLines(1)
-		})
-		ui.Column(c).Width(320).Gap(2).Children(func() {
-			for _, item := range []struct {
-				name, label, shortcut string
-				run                   func()
-			}{
-				{"folder", "打开文件夹", "⇧ ⌘ O", func() { a.pick(true) }},
-				{"file", "打开文件", "⌘ O", func() { a.pick(false) }},
-				{"plus", "新建文件", "⌘ N", a.newFile},
-			} {
-				button := ui.Button(c.Key(item.name), "").FillWidth().Height(34).MinHeight(0).Padding(0, 10).Radius(6).Border(0, ui.Transparent).Background(ui.Transparent).Label(item.label).OnClick(item.run)
-				if button.Hovered() {
-					button.Background(a.theme.SurfaceHover)
-				}
-				button.Transition(chromeTransition).Children(func() {
-					ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-						icon(c, item.name, 15)
-						ui.Text(c, item.label).FontSize(13).Grow(1)
-						muted(c, item.shortcut)
+	ui.Column(c).Fill().Center().Padding(16).Children(func() {
+		ui.Column(c.Key("welcome-content")).FillWidth().MaxWidth(320).Gap(16).Children(func() {
+			title := "omnicode"
+			if a.root != "" {
+				title = filepath.Base(a.root)
+			}
+			ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(38, 38).Radius(9).Background(a.theme.Sidebar).Center().Children(func() { icon(c, "code", 21) })
+				ui.Text(c, title).FontSize(21).Bold().MinWidth(0).MaxLines(1)
+			})
+			ui.Column(c).FillWidth().Gap(2).Children(func() {
+				for _, item := range []struct {
+					name, label, shortcut string
+					run                   func()
+				}{
+					{"folder", "打开文件夹", "⇧ ⌘ O", func() { a.pick(true) }},
+					{"file", "打开文件", "⌘ O", func() { a.pick(false) }},
+					{"plus", "新建文件", "⌘ N", a.newFile},
+				} {
+					button := ui.Button(c.Key(item.name), "").FillWidth().Height(34).MinHeight(0).Padding(0, 10).Radius(6).Border(0, ui.Transparent).Background(ui.Transparent).Label(item.label).OnClick(item.run)
+					if button.Hovered() {
+						button.Background(a.theme.SurfaceHover)
+					}
+					button.Transition(chromeTransition).Children(func() {
+						ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+							icon(c, item.name, 15)
+							ui.Text(c, item.label).FontSize(13).Grow(1)
+							muted(c, item.shortcut)
+						})
 					})
-				})
+				}
+			})
+			if len(a.recent) > 0 {
+				a.recentView(c)
 			}
 		})
-		if len(a.recent) > 0 {
-			a.recentView(c)
-		}
 	})
 }
 func (a *app) quickView(c *ui.Context) {
@@ -760,7 +770,7 @@ func (a *app) quickView(c *ui.Context) {
 			ui.Text(c, title).FontSize(20).Bold().Grow(1)
 			iconButton(c, "dismiss-quick", "close", "关闭  Esc", func() { a.quick = false })
 		})
-		input := forma.Input(c.Key("query"), &a.query, forma.InputOptions{Placeholder: "搜索文件名或文件内容…"}).FillWidth().AutoFocus()
+		input := forma.Input(c.Key("query"), &a.query, forma.InputOptions{Placeholder: "搜索文件名或文件内容…"}).Radius(6).FillWidth().AutoFocus()
 		a.updateContentSearch(c)
 		var matches []string
 		for _, p := range a.index {

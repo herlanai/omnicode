@@ -3,15 +3,15 @@ package main
 import (
 	"context"
 	"fmt"
-	golet "github.com/HyperparameterSI/golet/backend"
+	desktop "omnicode/internal/desktop"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type gitPanel struct {
@@ -112,7 +112,7 @@ func (a *app) tickGit(c *ui.Context) {
 				p.dialog.preview = ev.info
 			}
 			if ev.external != "" && ev.err == nil {
-				a.report(golet.Shell.OpenExternal(ev.external))
+				a.report(desktop.Shell.OpenExternal(ev.external))
 			}
 			if ev.operation == "ai-message" && ev.err == nil {
 				p.message = ev.draft
@@ -665,7 +665,9 @@ func (a *app) gitPreviewPane(c *ui.Context) {
 				} else if len(p.state.Files) == 0 {
 					text = "工作区干净"
 				}
-				muted(c, text)
+				ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+					muted(c, text)
+				})
 			})
 		}
 	})

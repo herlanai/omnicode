@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/desktop"
+	"omnicode/internal/ui"
 )
 
 type webPreview struct {
-	window        *golet.Window
-	web           *golet.WebView
+	window        *desktop.Window
+	web           *desktop.WebView
 	server        *http.Server
 	root, address string
 }
@@ -146,7 +146,7 @@ func (a *app) previewWeb(path string) {
 	address := (&url.URL{Scheme: "http", Host: listener.Addr().String(), Path: "/" + filepath.ToSlash(rel)}).String()
 	p := &webPreview{root: root, address: address, server: &http.Server{Handler: previewHandler(root), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}}
 	go func() { _ = p.server.Serve(listener) }()
-	p.window = golet.NewWindow(golet.WindowOptions{Title: filepath.Base(path) + " · 预览", TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1100, Height: 780, MinWidth: 640, MinHeight: 420, Hidden: true, Content: ui.View(func(c *ui.Context) {
+	p.window = desktop.NewWindow(desktop.WindowOptions{Title: filepath.Base(path) + " · 预览", TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1100, Height: 780, MinWidth: 640, MinHeight: 420, Hidden: true, Content: ui.View(func(c *ui.Context) {
 		c.SetTheme(a.theme)
 		ui.Column(c).Fill().Children(func() {
 			childTitlebar(c, filepath.Base(path)+" · 预览", func() {
@@ -161,7 +161,7 @@ func (a *app) previewWeb(path string) {
 			}
 		})
 	})})
-	p.web, err = p.window.NewWebView(golet.WebViewOptions{URL: address, Page: golet.PageOptions{Untrusted: true}})
+	p.web, err = p.window.NewWebView(desktop.WebViewOptions{URL: address, Page: desktop.PageOptions{Untrusted: true}})
 	if err != nil {
 		p.server.Close()
 		p.window.Destroy()

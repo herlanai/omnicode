@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 type intelligence struct {
@@ -138,8 +138,11 @@ func (a *app) updateIntelligence(c *ui.Context) {
 		d.state.OnCompletion = func(r editor.CompletionRequest) {
 			a.requestIntelligence(worker, doc, "textDocument/completion", r.Offset, r.Offset-len(r.Prefix))
 		}
-		d.state.OnHover = func(r editor.HoverRequest) {
-			a.requestIntelligence(worker, doc, "textDocument/hover", r.Offset, r.Offset)
+		d.state.OnHover = nil
+		if editor.HoverTipsEnabled {
+			d.state.OnHover = func(r editor.HoverRequest) {
+				a.requestIntelligence(worker, doc, "textDocument/hover", r.Offset, r.Offset)
+			}
 		}
 		d.state.OnDefinition = func(offset int) { a.requestIntelligence(worker, doc, definitionMethod, offset, offset) }
 	}
@@ -348,7 +351,7 @@ func lspCompletions(raw json.RawMessage, j languageJob) []editor.Completion {
 	}
 	var result []editor.Completion
 	for _, it := range items {
-		// Native Golet currently inserts a prefix only. Never silently drop import edits
+		// The native editor currently inserts a prefix only. Never silently drop import edits
 		// or replace an unrelated range; those items require an atomic edit API.
 		if len(it.AdditionalTextEdits) > 0 {
 			continue

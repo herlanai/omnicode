@@ -1,5 +1,5 @@
 // Git operations migrated from the local poprsi project. UI and project scoping
-// are native Omnicode implementations; no frontend or project registry is used.
+// are native omnicode implementations; no frontend or project registry is used.
 package main
 
 import (
@@ -7,9 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	golet "github.com/HyperparameterSI/golet/backend"
 	"io"
 	"net/url"
+	desktop "omnicode/internal/desktop"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1191,7 +1191,7 @@ func (g *gitService) GitRemoteBranches(id, remote string) ([]string, error) {
 	return branches, nil
 }
 
-var gitTrashFile = golet.Shell.TrashItem
+var gitTrashFile = desktop.Shell.TrashItem
 
 func (g *gitService) gitChangedFile(root, path string) (GitFile, string, error) {
 	files, err := g.gitFiles(root)
@@ -1242,7 +1242,7 @@ func (g *gitService) GitFileAction(id, path, action string) error {
 	}
 	switch action {
 	case "finder":
-		golet.Shell.ShowItemInFolder(full)
+		desktop.Shell.ShowItemInFolder(full)
 		return nil
 	case "remove":
 		return gitTrashFile(full)

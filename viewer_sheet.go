@@ -13,9 +13,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
 	"github.com/xuri/excelize/v2"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 const sheetRowLimit = 10000

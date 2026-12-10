@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 )
 
 func TestMarkdownFormattingAndOutline(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
 )
 
 const maxFileSize = 8 << 20
@@ -63,7 +63,7 @@ func readText(path string) ([]byte, error) {
 	if info.Size() > maxFileSize {
 		return nil, errors.New("文件超过 8 MiB，暂不支持打开")
 	}
-	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
+	data, err := readTextBytes(f, info.Size())
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +71,29 @@ func readText(path string) ([]byte, error) {
 		return nil, errors.New("不支持的文件：请使用 UTF-8 文本")
 	}
 	return data, nil
+}
+
+// A regular file already supplies its expected size. Reserve that space once
+// instead of repeatedly growing and copying a multi-megabyte editor document.
+// Read one extra byte and retain the bound if the file grows after Stat.
+func readTextBytes(r io.Reader, size int64) ([]byte, error) {
+	if size < 0 || size > maxFileSize {
+		return nil, errors.New("文件超过读取限制")
+	}
+	data := make([]byte, int(size)+1)
+	n, err := io.ReadFull(r, data)
+	data = data[:n]
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return data, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	tail, err := io.ReadAll(io.LimitReader(r, int64(maxFileSize+1-n)))
+	if err != nil {
+		return nil, err
+	}
+	return append(data, tail...), nil
 }
 func loadDocument(path string) (*document, error) {
 	path, err := filepath.Abs(path)

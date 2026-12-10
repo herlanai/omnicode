@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/terminal"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/terminal"
+	"omnicode/internal/ui"
 )
 
 func samplePDF() string {

@@ -2,12 +2,12 @@ package main
 
 import (
 	"fmt"
-	golet "github.com/HyperparameterSI/golet/backend"
+	desktop "omnicode/internal/desktop"
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 func (a *app) newSchedule(name, prompt, cadence string) {
@@ -62,7 +62,7 @@ func (a *app) scheduleForm(c *ui.Context, t *scheduledTask) {
 			muted(c, label).Grow(1).Wrap()
 			if t.id == 0 {
 				iconButton(c, "choose-project", "folder", "选择项目目录", func() {
-					paths, err := golet.Dialog.Open(golet.OpenDialogOptions{Parent: a.win, Directory: true, Title: "选择任务的项目目录"})
+					paths, err := desktop.Dialog.Open(desktop.OpenDialogOptions{Parent: a.win, Directory: true, Title: "选择任务的项目目录"})
 					if err != nil {
 						a.schedules.err = err.Error()
 					} else if len(paths) > 0 {
@@ -85,7 +85,7 @@ func (a *app) scheduleForm(c *ui.Context, t *scheduledTask) {
 		label = "本地时间（每小时取分钟数）"
 	}
 	settingsField(c, label, func() { forma.Input(c, &t.clock, forma.InputOptions{Placeholder: "09:30"}).Width(120) })
-	muted(c, "本机运行 · 保持 Omnicode 开启，错过的触发将合并补跑一次。").Wrap()
+	muted(c, "本机运行 · 保持 omnicode 开启，错过的触发将合并补跑一次。").Wrap()
 	muted(c, "文件修改权限 · "+a.prefs.AIAccess)
 	ui.Row(c).Gap(8).Children(func() {
 		forma.Button(c.Key("save"), "保存任务", forma.ButtonOptions{}).OnClick(func() { a.saveSchedule(*t) })

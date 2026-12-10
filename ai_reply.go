@@ -3,8 +3,8 @@ package main
 import (
 	"strings"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 // Strip only model protocol wrappers, never arbitrary HTML or tags inside code.

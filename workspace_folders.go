@@ -5,8 +5,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/ui"
 )
 
 type workspaceFolder struct {
@@ -65,7 +65,7 @@ func (a *app) chooseFolder(path string) {
 			return
 		}
 	}
-	answer, err := golet.Dialog.Message(golet.MessageOptions{Parent: a.win, Message: "如何打开「" + filepath.Base(f.path) + "」？", Detail: "当前项目：" + compactPath(a.root) + "\n新项目：" + compactPath(f.path), Buttons: []string{"添加到当前窗口", "替换当前项目", "在新窗口打开", "取消"}, DefaultButton: 0, CancelButton: 3})
+	answer, err := desktop.Dialog.Message(desktop.MessageOptions{Parent: a.win, Message: "如何打开「" + filepath.Base(f.path) + "」？", Detail: "当前项目：" + compactPath(a.root) + "\n新项目：" + compactPath(f.path), Buttons: []string{"添加到当前窗口", "替换当前项目", "在新窗口打开", "取消"}, DefaultButton: 0, CancelButton: 3})
 	if err != nil {
 		a.report(err)
 		return

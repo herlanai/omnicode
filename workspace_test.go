@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func put(t *testing.T, path, text string) {

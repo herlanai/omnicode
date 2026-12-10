@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestReviewMetadataCollapsesAndScrollsWithResult(t *testing.T) {

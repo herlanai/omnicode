@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestAIEntryAndLayout(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAIModelCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(cmd[len(cmd)-1], "Omnicode task:\nliteral $") {
+	if !strings.HasPrefix(cmd[len(cmd)-1], "omnicode task:\nliteral $") {
 		t.Fatal("prompt not passed literally")
 	}
 	if len(env) != 2 || env[0] != "PI_CODING_AGENT_DIR="+dir || env[1] != "OMNICODE_PI_EVENT_STREAM=1" {

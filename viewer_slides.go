@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/ui"
 )
 
 type slidePane interface {
@@ -27,7 +27,7 @@ type slidesView struct {
 	page         int
 	notes        bool
 	textMode     bool
-	window       *golet.Window
+	window       *desktop.Window
 	previewError string
 	pane         slidePane
 }
@@ -208,7 +208,7 @@ func (a *app) slidesContent(c *ui.Context, d *document) {
 					v.pane.hide()
 				}
 			})
-			iconButton(c, "external-slides", "external", "使用默认应用打开", func() { a.report(golet.Shell.OpenPath(d.path)) })
+			iconButton(c, "external-slides", "external", "使用默认应用打开", func() { a.report(desktop.Shell.OpenPath(d.path)) })
 		})
 		a.embeddedSlides(c, d)
 		return

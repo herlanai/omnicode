@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestAIReplyWrappers(t *testing.T) {

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/sqlite"
 	mysql "github.com/go-sql-driver/mysql"
+	"github.com/herlanai/omnigo/omniui/plugins/sqlite"
 )
 
 type dbConnection struct {
@@ -134,14 +134,14 @@ func dbRun(ctx context.Context, c dbConnection, statement string, args []any, wr
 	}
 	switch c.Engine {
 	case "SQLite":
-		db, e := sqlite.Open(ctx, c.Path, sqlite.OpenOptions{ReadOnly: !write, BusyTimeout: 3 * time.Second})
+		db, e := sqlite.Open(ctx, c.Path, sqlite.Options{ReadOnly: !write, BusyTimeout: 3 * time.Second})
 		if e != nil {
 			return out, e
 		}
 		defer db.Close()
 		if write {
 			r, e := db.Execute(ctx, statement, args...)
-			out.Affected = r.Changes
+			out.Affected = r.RowsAffected
 			return out, e
 		}
 		rows, e := db.Query(ctx, statement, args...)

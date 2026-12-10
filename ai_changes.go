@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -39,12 +40,22 @@ type aiBaseline struct {
 
 // Walk metadata first. Only the visitor decides whether file contents are needed.
 func walkAIFiles(root string, links map[string]bool, visit func(*os.Root, string, fs.FileInfo) error) error {
+	return walkAIFilesContext(context.Background(), root, links, visit)
+}
+
+func walkAIFilesContext(ctx context.Context, root string, links map[string]bool, visit func(*os.Root, string, fs.FileInfo) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tree, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
 	defer tree.Close()
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if err != nil {
 			return err
 		}
@@ -80,6 +91,34 @@ func walkAIFiles(root string, links map[string]bool, visit func(*os.Root, string
 }
 
 func copyAIFile(target string, src io.Reader, mode fs.FileMode) error {
+	return copyAIFileContext(context.Background(), target, src, mode)
+}
+
+// Bound each read so cancellation is checked even for a single large file.
+// Filesystem syscalls already in progress cannot be interrupted by context.
+type aiContextReader struct {
+	ctx context.Context
+	src io.Reader
+}
+
+func (r aiContextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	if len(p) > 32*1024 {
+		p = p[:32*1024]
+	}
+	n, err := r.src.Read(p)
+	if cancelErr := r.ctx.Err(); cancelErr != nil {
+		return 0, cancelErr
+	}
+	return n, err
+}
+
+func copyAIFileContext(ctx context.Context, target string, src io.Reader, mode fs.FileMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 		return err
 	}
@@ -87,15 +126,28 @@ func copyAIFile(target string, src io.Reader, mode fs.FileMode) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(f, src)
+	_, err = io.Copy(f, aiContextReader{ctx, src})
 	closeErr := f.Close()
-	if err != nil {
-		return err
+	if err == nil {
+		err = closeErr
 	}
-	return closeErr
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		_ = os.Remove(target)
+	}
+	return err
 }
 
 func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
+	return prepareAIReviewContext(context.Background(), root, temp, approval)
+}
+
+func prepareAIReviewContext(ctx context.Context, root, temp string, approval bool) (*aiReview, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if inside(root, temp) {
 		return nil, fmt.Errorf("AI 临时目录必须位于项目之外")
 	}
@@ -107,7 +159,7 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 			return nil, err
 		}
 	}
-	err := walkAIFiles(root, links, func(tree *os.Root, path string, info fs.FileInfo) error {
+	err := walkAIFilesContext(ctx, root, links, func(tree *os.Root, path string, info fs.FileInfo) error {
 		src, err := tree.Open(path)
 		if err != nil {
 			return err
@@ -115,7 +167,7 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 		defer src.Close()
 		baseline := filepath.Join(temp, "baseline", path)
 		h := sha256.New()
-		if err := copyAIFile(baseline, io.TeeReader(src, h), 0600); err != nil {
+		if err := copyAIFileContext(ctx, baseline, io.TeeReader(src, h), 0600); err != nil {
 			return err
 		}
 		mode := info.Mode().Perm()
@@ -126,7 +178,7 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 			}
 			defer f.Close()
 			work := filepath.Join(r.Work, path)
-			if err := copyAIFile(work, f, mode); err != nil {
+			if err := copyAIFileContext(ctx, work, f, mode); err != nil {
 				return err
 			}
 			if err := os.Chmod(work, mode); err != nil {
@@ -143,6 +195,9 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if !approval {
 		return r, nil
 	}
@@ -154,6 +209,9 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 			return nil, err
 		}
 		for path := range links {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			resolved, err := filepath.EvalSymlinks(filepath.Join(canonical, path))
 			if err != nil || resolved == canonical || !inside(canonical, resolved) {
 				continue
@@ -183,6 +241,9 @@ func prepareAIReview(root, temp string, approval bool) (*aiReview, error) {
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 func (r *aiReview) scan() ([]aiChange, error) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestApprovedFileVersions(t *testing.T) {

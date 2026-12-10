@@ -12,6 +12,13 @@ import (
 // Finder launches do not inherit the interactive shell's exported credentials.
 // Fetch just the requested variable, never the complete environment.
 func configuredKey(name string) string {
+	return configuredKeyContext(context.Background(), name)
+}
+
+func configuredKeyContext(parent context.Context, name string) string {
+	if parent.Err() != nil {
+		return ""
+	}
 	if !envName.MatchString(name) {
 		return ""
 	}
@@ -25,7 +32,7 @@ func configuredKey(name string) string {
 	if shell != "/bin/zsh" && shell != "/bin/bash" {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 	defer cancel()
 	const start, end = "\x1eOMNICODE_KEY\x1f", "\x1eOMNICODE_END\x1f"
 	// name is validated as an environment identifier above. Secrets are never arguments.

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
 )
 
 type backupVersion struct {
@@ -17,6 +17,8 @@ type backupVersion struct {
 
 type backupBrowser struct {
 	open           bool
+	path           string
+	project        bool
 	versions       []backupVersion
 	selected       *backupVersion
 	saved, current *aiFile
@@ -68,7 +70,7 @@ func (a *app) applyApprovedChange(root string, c aiChange) error {
 }
 
 func (a *app) showAIBackups(path string, project bool) {
-	a.backups = backupBrowser{open: true}
+	a.backups = backupBrowser{open: true, path: path, project: project}
 	defer a.presentBackupWindow()
 	if a.projects == nil {
 		a.backups.err = "本地备份数据库不可用"
@@ -158,7 +160,7 @@ func (a *app) restoreAIBackup() error {
 		return fmt.Errorf("请先完成当前 Git 或 AI 操作")
 	}
 	for _, d := range a.docs {
-		if d.path == v.path && d.state.Buffer.Modified() {
+		if d.path == v.path && d.editable() && d.state.Buffer.Modified() {
 			return fmt.Errorf("请先保存文件中的编辑，再恢复备份")
 		}
 	}

@@ -13,7 +13,7 @@ on run argv
         set icon size of viewOptions to 88
         set text size of viewOptions to 13
         set background picture of viewOptions to file ".background:installer.png" of installerFolder
-        set position of item "Omnicode.app" of installerFolder to {180, 252}
+        set position of item "omnicode.app" of installerFolder to {180, 252}
         set position of item "Applications" of installerFolder to {460, 252}
         update installerFolder without registering applications
         delay 2

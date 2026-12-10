@@ -1,4 +1,6 @@
-# Omnicode
+# omnicode
+
+原生窗口、Go 控件、编辑器、Markdown、终端、SQLite 和内置 AI 服务基于 [omnigo](https://github.com/herlanai/omnigo)。应用层在 `internal/ui`、`internal/editor`、`internal/forma` 中组合公开组件，业务逻辑保持独立。开发构建使用相邻的 `../omnigo` 源码目录（见 `go.mod`）。
 
 一个安静、专注的原生代码编辑器。采用 Codex 风格的浅色布局，集成代码编辑、Markdown 阅读、AI 助手、终端和项目管理功能。
 
@@ -13,6 +15,7 @@ go run .
 
 ```sh
 go run . /path/to/project                    # 打开项目
+go run . --config-dir /tmp/omnicode-check /path/to/project # 使用独立配置目录
 go run . /path/to/project /path/to/main.go   # 同时打开文件
 make build                                 # bin/omnicode
 make bundle                                # 当前 Mac 架构：.app 和 .dmg
@@ -21,7 +24,7 @@ make bundle-all                            # 分别生成 Apple Silicon 和 Inte
 make test
 ```
 
-macOS 原生窗口使用 GPU 渲染。纯 Go 构建不要求 Node.js 或 CGO。支持 macOS 13.5 及以上的 arm64 与 x86_64 分别打包。Apple Silicon 上的 Intel 交叉构建会校验主程序及运行库架构，不代表完成 Intel 真机运行测试。
+macOS 原生窗口使用 omnigo 的 Go 控件与 CPU 绘制。纯 Go 构建不要求 Node.js 或 CGO。支持 macOS 13.5 及以上的 arm64 与 x86_64 分别打包。Apple Silicon 上的 Intel 交叉构建会校验主程序及运行库架构，不代表完成 Intel 真机运行测试。
 
 ## 已实现
 
@@ -38,7 +41,7 @@ macOS 原生窗口使用 GPU 渲染。纯 Go 构建不要求 Node.js 或 CGO。�
 - 独立 PDF 阅读器：macOS Core Graphics 渲染，上一页/下一页、缩放和适应窗口。当前为页面图片预览，暂不支持文本选择、搜索、批注和密码解锁。单页渲染最长边限制为 1800 像素。
 - 图片与 PDF 只读，不会进入自动保存流程。媒体文件上限 128 MiB，位图上限 4000 万像素；HEIC、AVIF、ICO 等暂不支持。
 - 原生终端支持最多 16 个独立 Shell，每个标签可上下或左右分为两个窗格。Ctrl+反引号显示或隐藏终端，隐藏时命令继续运行。点 + 从当前项目新建标签，文件树右键可指定启动目录。窗格菜单支持分屏、重命名、清屏、重启、关闭及把当前屏幕文字带入 AI 草稿。放大镜可搜索屏幕和滚动历史。
-- 终端使用 libghostty-vt（动态加载、无 CGO）；`make bundle` 将运行库复制进应用，成品不依赖首次联网下载。
+- 终端使用 omnigo 的 PTY 和 VT 屏幕组件，无需 CGO 或单独下载终端动态库；支持中文宽字符、组合字符和滚动历史。
 - 打开、自动保存、另存为；已有文件停止输入 750 ms 后自动保存，关闭前立即保存；新文件使用 ⌘ S 首次选择路径。保存失败保留修改并在状态栏提示，不会反复重试同一版本。同目录临时文件加原子替换，保留权限和 CRLF/LF，检测外部修改并拒绝覆盖。
 - Go 源码格式化、自动换行、光标位置和编码状态。
 - 系统文件对话框、应用菜单和快捷键。
@@ -75,7 +78,7 @@ go run . -preview -screenshot artifacts/markdown.png . README.md
 
 ## 当前范围
 
-以下为基础文件编辑约束；后续版本功能见各节。文件内容支持 UTF-8，单文件上限 8 MiB；快速打开最多索引 20,000 个文件并显示 100 个结果，跳过 `.git`、`node_modules`、`vendor` 等目录。目录更改后点击刷新更新索引；文件被外部修改时保存会报错，需另存为或先处理未保存修改再重新打开。
+以下为基础文件编辑约束；后续版本功能见各节。文件内容支持 UTF-8，单文件上限 8 MiB；快速打开最多索引 20,000 个文件并显示 100 个结果，跳过 `.git`、`node_modules`、`vendor` 等目录。目录变更会自动刷新；已打开的文本文件每 500 ms 检查外部变化，未修改的文档自动重载并保留选区与滚动位置。有未保存编辑时保留本地内容并提示冲突，保存时拒绝覆盖外部版本。
 
 ## 代码结构
 
@@ -89,7 +92,7 @@ go run . -preview -screenshot artifacts/markdown.png . README.md
 - `icons.go`：小型线框 SVG 图标，由原生绘图引擎绘制。
 - `workspace_test.go`：磁盘安全和原生交互测试。
 
-工具栏设计约定：优先使用克制的线框图标，说明放在悬停提示中，同时保留无障碍名称。macOS 打包从全新目录生成并进行本地签名，生成 DMG 安装包，再挂载校验包内的签名、图标与 Applications 快捷方式。打开 DMG 后，将 `Omnicode.app` 拖到旁边的 `Applications` 文件夹即可安装。应用安装到 `/Applications/Omnicode.app`。更新前请保存工作并退出应用。
+工具栏设计约定：优先使用克制的线框图标，说明放在悬停提示中，同时保留无障碍名称。macOS 打包从全新目录生成并进行本地签名，生成 DMG 安装包，再挂载校验包内的签名、图标与 Applications 快捷方式。打开 DMG 后，将 `omnicode.app` 拖到旁边的 `Applications` 文件夹即可安装。应用安装到 `/Applications/omnicode.app`。更新前请保存工作并退出应用。
 
 ## 最近项目与本地数据库
 
@@ -97,9 +100,9 @@ go run . -preview -screenshot artifacts/markdown.png . README.md
 
 启动时不自动恢复上次打开的项目和文件；可以从最近项目列表手动打开，也可以通过启动参数打开指定项目或文件。
 
-使用本地 SQLite 存储，数据库在 macOS 的 `~/Library/Application Support/Omnicode/cache.sqlite`。当前表为 `recent_projects`，后续缓存可以添加独立表。首次运行新版后开始记录，旧版未持久化的历史无法自动恢复。数据库不可用时编辑器继续工作并显示提示。测试和截图不会写入用户数据库。
+使用本地 SQLite 存储，数据库在 macOS 的 `~/Library/Application Support/omnicode/cache.sqlite`。当前表为 `recent_projects`，后续缓存可以添加独立表。首次运行新版后开始记录，旧版未持久化的历史无法自动恢复。数据库不可用时编辑器继续工作并显示提示。测试和截图不会写入用户数据库。
 
-SQLite 与终端运行库均随 `.app` 打包，不需要额外安装数据库或联网下载。
+SQLite 使用 omnigo 的纯 Go 插件；终端使用 omnigo 的 PTY 与 VT 组件，不需要额外安装数据库或联网下载。旧版大小写数据目录会被兼容读取，不复制或覆盖原数据库及其 WAL 文件。
 
 ## Office 与数据文件
 
@@ -114,7 +117,7 @@ Excel 使用纯 Go 的 [Excelize](https://xuri.me/excelize/en/) 解析。表格�
 
 左下角齿轮、系统状态栏菜单或 `⌘ ,` 打开主窗口内的设置页面。支持跟随系统/浅色/深色主题、界面与编辑器字体、界面/编辑器/终端字号；修改即时生效并自动保存到本地 SQLite。
 
-内置 pi-coding-agent、CodeBuddy CLI、DSH 三个配置入口，可选择默认引擎并记录各自的 CLI 路径。Pi 和 Node 已随 Omnicode 安装包内置，只需配置模型 API Key；CodeBuddy CLI 与 DSH 需自行安装并配置凭据。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。pi 模型支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址、协议和API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
+内置 pi-coding-agent、CodeBuddy CLI、DSH 三个配置入口，可选择默认引擎并记录各自的 CLI 路径。Pi 和 Node 已随 omnicode 安装包内置，只需配置模型 API Key；CodeBuddy CLI 与 DSH 需自行安装并配置凭据。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。pi 模型支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址、协议和API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
 
 参考 [pi 模型文档](https://pi.dev/docs/latest/models)、[CodeBuddy CLI](https://www.codebuddy.cn/cli/)、[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)。
 
@@ -122,23 +125,27 @@ Excel 使用纯 Go 的 [Excelize](https://xuri.me/excelize/en/) 解析。表格�
 
 ### AI 对话
 
+运行中可继续输入，按 Enter 或队列图标把后续任务排队，支持编辑、上移、下移和移除。每个任务保存当时的上下文及引擎配置，执行时补入前序任务的回复；不会把 API Key 写入队列。失败、停止、待审批及重启恢复后暂停，点击继续才重新执行。最多保存 20 个待处理任务。
+
+输入区的加号可附加当前项目已打开文件的内容，包括未保存的编辑；可预览、移除，随草稿保存。附件固定为添加时的快照，再次添加同一文件会更新快照。最多 12 个附件，每个 64 KiB、合计 256 KiB。原有选区提问及权限规则保持不变。AI 差异窗口可选择具体变更段，填写意见并加入原会话草稿，携带修改前后代码及位置；不会自动发送或处理审批。功能对照与实现范围见 [Orca AI 工作流改进](docs/orca-ai-improvements.md)。
+
 右侧 AI 面板支持多轮对话、Markdown 回复、停止任务、新建会话和隐藏面板。Pi 使用配置的默认模型和 API Key；临时模型配置隔离在应用创建的目录中，不修改用户的 Pi 配置。CodeBuddy 使用其自己的登录与模型设置，并在每次调用中临时授权当前项目的文件读写，DSH 使用 headless profile，并通过本次任务的临时 patch 启用其凭据存储与账号服务，读取桌面 profile 中的 DeepSeek 默认模型选择；不直接启动被桌面端独占的 desktop profile。每个请求通过参数数组传给 CLI，不经过 shell 拼接；前八条历史消息作为上下文传入，完整消息与草稿保存到本地 SQLite，按项目恢复最近会话，历史图标可切换最近 100 个会话（不会删除更早的数据）。
 
-AI 可以按用户发送的任务操作项目文件和调用 CLI 所支持的工具；Omnicode 不设置跳过权限检查的参数。停止会终止当前引擎进程组，已完成的修改不会回滚。任务结束后刷新文件树和未修改的已打开文本文件，正在手动编辑的缓冲区仍保留并使用原有保存冲突检查。切换项目后需新建会话，避免任务在旧项目执行。服务商模型 ID、凭据及 CLI 版本需有效。CodeBuddy 已通过实际创建并读取测试文件的验证。
+AI 可以按用户发送的任务操作项目文件和调用 CLI 所支持的工具；omnicode 不设置跳过权限检查的参数。停止会终止当前引擎进程组，已完成的修改不会回滚。任务结束后刷新文件树和未修改的已打开文本文件，正在手动编辑的缓冲区仍保留并使用原有保存冲突检查。切换项目后需新建会话，避免任务在旧项目执行。服务商模型 ID、凭据及 CLI 版本需有效。CodeBuddy 已通过实际创建并读取测试文件的验证。
 
-AI 对话与项目记录共用 `os.UserConfigDir()/Omnicode/cache.sqlite`（macOS 为 `~/Library/Application Support/Omnicode/cache.sqlite`）。发送、完成、关闭窗口时保存，流式回复与草稿最多每 500 ms 写入一次；新建会话保留旧记录，重启恢复中断内容但不自动执行任务。存储错误会在 AI 面板中提示。
+AI 对话与项目记录共用 `os.UserConfigDir()/omnicode/cache.sqlite`（macOS 为 `~/Library/Application Support/omnicode/cache.sqlite`）。发送、完成、关闭窗口时保存，流式回复与草稿最多每 500 ms 写入一次；新建会话保留旧记录，重启恢复中断内容但不自动执行任务。存储错误会在 AI 面板中提示。
 
 CodeBuddy 非交互权限：使用 `--permission-mode dontAsk` 和进程级 `--settings`，按项目的真实绝对路径添加 `Read` / `Write` / `Edit` 规则，并允许 Glob、Grep 和少量固定的查看命令（pwd、ls、ls -la、git status、git status --short、git diff、git diff --stat）。不添加裸 Bash/Write/Edit 全局授权、不使用 bypassPermissions，也不修改磁盘上的 CodeBuddy 配置。项目以外的操作、受保护路径和已有 deny 规则仍由 CodeBuddy 权限系统决定；该策略不是操作系统级沙箱。真实调用回归测试：`OMNICODE_CODEBUDDY_WRITE_TEST=1 go test -run ^TestCodeBuddyLiveWorkspaceWrite$ -count=1`，会调用已配置的服务，在临时目录创建和读取一个验证文件。
 
-DSH 使用自身的凭据配置，Omnicode 不向其注入设置里的 API Key，也不为其解析模型配置的密钥环境变量。Omnicode 模型配置中的 API Key 仅供 Pi 使用；Pi 的旧版环境变量配置保留兼容读取。设置里的 API Key 默认遮罩显示，自动保存在当前用户专用的本地 SQLite 设置中（目录 0700、数据库 0600，未加密）；不写入临时模型配置、命令行参数或对话记录。旧版环境变量配置继续作为兼容回退，新配置无需设置环境变量。
+DSH 使用自身的凭据配置，omnicode 不向其注入设置里的 API Key，也不为其解析模型配置的密钥环境变量。omnicode 模型配置中的 API Key 仅供 Pi 使用；Pi 的旧版环境变量配置保留兼容读取。设置里的 API Key 默认遮罩显示，自动保存在当前用户专用的本地 SQLite 设置中（目录 0700、数据库 0600，未加密）；不写入临时模型配置、命令行参数或对话记录。旧版环境变量配置继续作为兼容回退，新配置无需设置环境变量。
 
-DSH 集成依据 [内置命令运行时](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#bundled-command-runtime)。headless 默认禁用 credentials、authorization 和 deepseek-account；Omnicode 的临时覆盖仅启用这三个服务，并从 `$DSH_HOME/profiles/desktop/cordis.patch.yml` 读取 DeepSeek 官方或账号模型选择。未找到桌面配置时保留 headless 默认模型。不会复制 Key、覆盖 DSH 全局配置或启动 Desktop 独占 profile。临时 patch 随任务结束清理。
+DSH 集成依据 [内置命令运行时](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#bundled-command-runtime)。headless 默认禁用 credentials、authorization 和 deepseek-account；omnicode 的临时覆盖仅启用这三个服务，并从 `$DSH_HOME/profiles/desktop/cordis.patch.yml` 读取 DeepSeek 官方或账号模型选择。未找到桌面配置时保留 headless 默认模型。不会复制 Key、覆盖 DSH 全局配置或启动 Desktop 独占 profile。临时 patch 随任务结束清理。
 
 AI 文件修改默认使用“修改前审批”（设置 → AI 引擎 → 文件修改权限）。引擎在临时项目副本中生成变更，macOS 系统沙箱限制写入范围，原项目不可写；仅允许临时运行目录及所选 CLI 自身的状态目录写入。每 700 ms 检查工作区变更，显示文件、首个修改行及原生左右差异预览，任务结束后可逐文件批准、全部批准或拒绝。批准前校验原文件是否被修改、路径是否被替换为符号链接，遇到冲突不会覆盖。未处理的审批会阻止切换项目、新建对话与正常关闭窗口。
 
-批准 AI 对已有文件的修改或删除时，Omnicode 会先将原内容和文件权限保存到本地 SQLite。打开文件后点击路径栏的历史图标，在独立对比窗口中切换版本，左侧显示当前磁盘内容，右侧显示备份内容；核对差异后可恢复。已删除文件可从文件树右键项目根目录的“AI 修改备份…”找回。备份按文件完整路径保留多个版本。
+批准 AI 对已有文件的修改或删除时，omnicode 会先将原内容和文件权限保存到本地 SQLite。打开文件后点击路径栏的历史图标，在独立对比窗口中切换版本，左侧显示当前磁盘内容，右侧显示备份内容；核对差异后可恢复。已删除文件可从文件树右键项目根目录的“AI 修改备份…”找回。备份按文件完整路径保留多个版本。
 
-“完全控制”直接在原项目运行，不再等待 Omnicode 文件审批，仍显示观察到的文件变更与差异。引擎自身的权限规则继续生效。观察范围是任务期间的工作区变化，包含这期间用户或其他程序的修改，不将其误认为精确的工具调用事件。两种模式均略过 .git、node_modules、vendor、.idea、bin、artifacts、.venv；原始版本保存在本机临时目录，按文件流式复制与校验，审批副本会重建指向已复制内容的项目内符号链接，跳过外部、失效或目标未复制的链接。审批只追踪普通文件的变化；遇到其他特殊文件会拒绝启动。空目录变更不在审批范围内。审批副本中的构建命令可能因依赖目录未复制而不可用。当前仅 macOS 支持隔离审批，不支持的平台明确拒绝该模式，不降级为直接写入。
+“完全控制”直接在原项目运行，不再等待 omnicode 文件审批，仍显示观察到的文件变更与差异。引擎自身的权限规则继续生效。观察范围是任务期间的工作区变化，包含这期间用户或其他程序的修改，不将其误认为精确的工具调用事件。两种模式均略过 .git、node_modules、vendor、.idea、bin、artifacts、.venv；原始版本保存在本机临时目录，按文件流式复制与校验，审批副本会重建指向已复制内容的项目内符号链接，跳过外部、失效或目标未复制的链接。审批只追踪普通文件的变化；遇到其他特殊文件会拒绝启动。空目录变更不在审批范围内。审批副本中的构建命令可能因依赖目录未复制而不可用。当前仅 macOS 支持隔离审批，不支持的平台明确拒绝该模式，不降级为直接写入。
 
 内置 Pi 固定为 0.81.1，Node 固定为 24.15.0。`make pi-runtime` 根据 `packaging/pi/package-lock.json` 和 Node 官方 SHA-256 准备运行时，`make bundle` 自动执行此步骤并将运行时、依赖与许可证放入应用 Resources/pi。成品无需全局 Pi、npm 或 Node，也不在首次运行时下载引擎。打包对原生依赖签名，并在本机架构打包时以最小 PATH 验证 Pi 启动。安装版始终使用包内运行时，忽略旧设置遗留的外部 Pi 路径。
 
@@ -151,11 +158,12 @@ HTML/HTM 文件右键选择“预览”，在应用内打开使用系统 WebView
 ### 原生代码智能提示（Build 33）
 
 编辑器使用 Go 实现的 LSP 客户端和原生补全／悬浮／诊断控件，不需要模型 Key。
-安装包内置 gopls v0.24.0（Go 官方）、typescript-language-server 6.0.3 + TypeScript 6.0.3，以及 vscode-langservers-extracted 4.10.0（HTML/CSS/JSON）。后两者复用应用内置 Node，不需要用户安装 Node/npm。Go 项目仍需要本机 Go SDK；启动时自动补充 Homebrew、/usr/local/go/bin 等路径。
+安装包内置 gopls v0.24.0（Go 官方）、typescript-language-server 6.0.3 + TypeScript 6.0.3、Pyright 1.1.414（Python），以及 vscode-langservers-extracted 4.10.0（HTML/CSS/JSON）。JavaScript 语言服务复用应用内置 Node，不需要用户安装 Node/npm。Go 项目仍需要本机 Go SDK；启动时自动补充 Homebrew、/usr/local/go/bin 等路径。
 
 - Go、JS/TS（含 JSX/TSX）、HTML、CSS/SCSS/Less：输入时自动补全，Ctrl+Space 手动唤起，方向键选择，Tab/Enter 接受，Esc 关闭。
-- Go、JavaScript 和 TypeScript（含 JSX / TSX）文件中，右键方法名选择“查看引用”，编辑器下方按文件和行列出使用位置，点击结果即可跳转。
-- 支持语言服务提供的悬浮类型／文档、F12 或 Cmd+点击跳转定义、错误下划线；JSON 支持语法诊断，候选取决于文档上下文。
+- Go、JavaScript、TypeScript（含 JSX / TSX）及 Python（`.py` / `.pyi`）文件中，右键符号选择“Find References”，编辑器下方按文件和行列出使用位置，点击结果即可跳转。
+- Python 支持右键“Go to Definition”、F12 和 Cmd+点击跳转定义，自动同步未保存内容。优先使用项目内 `.venv/bin/python` 或 `venv/bin/python` 解析依赖；其他环境和导入路径可在项目的 `pyrightconfig.json` 或 `pyproject.toml` 的 Pyright 配置中指定。动态生成的成员取决于语言服务能否静态解析。
+- 支持 F12 或 Cmd+点击跳转定义、错误下划线；JSON 支持语法诊断，候选取决于文档上下文。编辑器内的类型／文档及诊断悬浮提示暂时停用，原实现保留在 `internal/editor`，可通过 `HoverTipsEnabled` 恢复。
 - 未保存缓冲区同步到语言服务；后台执行、取消旧请求、UTF-16/字节偏移转换，切换项目及退出时释放进程。
 - 标准数字占位片段展开后定位到第一个输入位置；暂不支持多占位符 Tab 跳转、片段变量／转换、自动 import、多文件重构或代码修复。需要附加编辑的补全项不会展示，避免插入不完整代码。
 - 仅启用上述已内置的语言，其他语言继续使用基础编辑功能。语言服务首次索引项目时可能需要片刻。
@@ -165,7 +173,7 @@ HTML/HTM 文件右键选择“预览”，在应用内打开使用系统 WebView
 
 ### 原生 Git 管理（Build 36）
 
-poprsi 的 Git 管理功能已迁移为原生控件，沿用 Omnicode 主题、图标工具条和隐藏标题栏。只管理当前打开的仓库根目录；不保留 poprsi 的多项目登记列表。克隆后直接打开新项目。
+poprsi 的 Git 管理功能已迁移为原生控件，沿用 omnicode 主题、图标工具条和隐藏标题栏。只管理当前打开的仓库根目录；不保留 poprsi 的多项目登记列表。克隆后直接打开新项目。
 
 - 变更：工作区／暂存区差异、整文件／全部／区块／逐行暂存与取消暂存，逐行丢弃，点击多选、Shift 连选及文本拖选；文件打开、复制路径、Finder、移到废纸篓。
 - 提交：提交说明、提交后推送、AI 生成说明、超过 10 MiB 的暂存文件提醒。AI 结果先填入输入框，由用户确认提交。
@@ -190,4 +198,4 @@ AI 审查与提交说明读取固定的过滤快照，跳过敏感、二进制�
 
 ### macOS 安装包架构
 
-`make bundle-intel` 生成 `bin/Omnicode-macOS-x86_64.dmg`；Apple Silicon 使用 `arm64` 后缀。应用与依赖分别位于 `bin/macos-x86_64/`、`bin/macos-arm64/`，不会混用。打包会为目标架构准备 Node、gopls、终端、SQLite 和代码审查运行库，并校验下载内容与 Mach-O 架构。跨架构构建不需要安装 Rosetta。
+`make bundle-intel` 生成 `bin/omnicode-macOS-x86_64.dmg`；Apple Silicon 使用 `arm64` 后缀。应用与依赖分别位于 `bin/macos-x86_64/`、`bin/macos-arm64/`，不会混用。打包会为目标架构准备 Node、gopls 和代码审查运行库，并校验下载内容与 Mach-O 架构。跨架构构建不需要安装 Rosetta。

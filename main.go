@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"runtime"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/desktop"
+	"omnicode/internal/ui"
 )
 
 //go:embed assets/omnicode-icon.png
@@ -19,6 +19,7 @@ var applicationIcon []byte
 // pendingOpens holds paths delivered through OpenFile events before the
 // main window exists; they are opened once WhenReady creates the window.
 var pendingOpens []string
+var configurationRoot string
 
 func openWithApp(a *app, path string) {
 	if a.win == nil {
@@ -32,6 +33,7 @@ func openWithApp(a *app, path string) {
 }
 
 func main() {
+	flag.StringVar(&configurationRoot, "config-dir", "", "base directory for omnicode configuration (defaults to the system user configuration directory)")
 	screenshot := flag.String("screenshot", "", "render the native UI to a PNG without opening a window")
 	preview := flag.Bool("preview", false, "open Markdown with a split preview")
 	flag.Parse()
@@ -57,7 +59,7 @@ func main() {
 	}
 	// macOS delivers files opened from Finder, the Dock, or "Open With"
 	// through OpenFile events instead of the command line.
-	golet.App.OnOpenFile(func(path string) { openWithApp(a, path) })
+	desktop.App.OnOpenFile(func(path string) { openWithApp(a, path) })
 	if d := a.current(); d != nil && d.markdown() {
 		d.preview = *preview
 	}
@@ -73,7 +75,7 @@ func main() {
 		}
 		return
 	}
-	golet.App.WhenReady(func() {
+	desktop.App.WhenReady(func() {
 		a.initProjectStore()
 		if a.projects != nil {
 			if p, err := a.projects.settings(); err != nil {
@@ -85,10 +87,10 @@ func main() {
 			a.trackWorkspace = true
 			a.checkpointWorkspace()
 		}
-		a.systemDark = golet.Theme.IsDark()
+		a.systemDark = desktop.Theme.IsDark()
 		a.applyAppearance()
-		golet.Theme.OnUpdated(func() { a.systemDark = golet.Theme.IsDark(); a.applyAppearance() })
-		golet.App.OnQuit(func() {
+		desktop.Theme.OnUpdated(func() { a.systemDark = desktop.Theme.IsDark(); a.applyAppearance() })
+		desktop.App.OnQuit(func() {
 			if a.database.cancel != nil {
 				a.database.cancel()
 			}
@@ -110,11 +112,11 @@ func main() {
 			}
 		})
 		if runtime.GOOS == "darwin" {
-			if err := golet.App.Dock.SetIcon(applicationIcon); err != nil {
+			if err := desktop.App.Dock.SetIcon(applicationIcon); err != nil {
 				log.Printf("Dock icon: %v", err)
 			}
 		}
-		a.win = golet.NewWindow(golet.WindowOptions{Title: "Omnicode", TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1440, Height: 900, MinWidth: 800, MinHeight: 520, BackgroundColor: "#f7f7f6", Content: ui.View(a.view)})
+		a.win = desktop.NewWindow(desktop.WindowOptions{Title: "omnicode", TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1440, Height: 900, MinWidth: 800, MinHeight: 520, BackgroundColor: "#f7f7f6", Content: ui.View(a.view)})
 		a.updateRecentDock()
 		for _, p := range pendingOpens {
 			a.open(p)
@@ -155,27 +157,27 @@ func main() {
 			}
 			a.terminal.closeAll()
 		})
-		a.win.OnClose(func(e *golet.CloseEvent) {
+		a.win.OnClose(func(e *desktop.CloseEvent) {
 			if !a.canQuit() {
 				e.PreventDefault()
 			}
 		})
-		run := func(fn func()) func(*golet.MenuItem, *golet.Window) {
-			return func(*golet.MenuItem, *golet.Window) { fn(); a.win.Invalidate() }
+		run := func(fn func()) func(*desktop.MenuItem, *desktop.Window) {
+			return func(*desktop.MenuItem, *desktop.Window) { fn(); a.win.Invalidate() }
 		}
-		workspaceAction := func(fn func()) func(*golet.MenuItem, *golet.Window) {
+		workspaceAction := func(fn func()) func(*desktop.MenuItem, *desktop.Window) {
 			return run(func() { a.settingsOpen = false; a.schedules.open = false; fn() })
 		}
-		golet.App.SetMenu(golet.NewMenu([]*golet.MenuItem{
-			{Role: golet.RoleAppMenu},
-			{Label: "File", Submenu: []*golet.MenuItem{
+		desktop.App.SetMenu(desktop.NewMenu([]*desktop.MenuItem{
+			{Role: desktop.RoleAppMenu},
+			{Label: "File", Submenu: []*desktop.MenuItem{
 				{Label: "New File", Accelerator: "CmdOrCtrl+N", Click: workspaceAction(a.newFile)},
 				{Label: "Open File…", Accelerator: "CmdOrCtrl+O", Click: workspaceAction(func() { a.pick(false) })},
 				{Label: "Open Folder…", Accelerator: "CmdOrCtrl+Shift+O", Click: run(func() { a.pick(true) })},
-				golet.Separator(),
+				desktop.Separator(),
 				{Label: "Save", Accelerator: "CmdOrCtrl+S", Click: workspaceAction(func() { a.save(a.current(), false) })},
 				{Label: "Save As…", Accelerator: "CmdOrCtrl+Shift+S", Click: workspaceAction(func() { a.save(a.current(), true) })},
-				{Label: "Close Tab", Accelerator: "CmdOrCtrl+W", Click: func(_ *golet.MenuItem, w *golet.Window) {
+				{Label: "Close Tab", Accelerator: "CmdOrCtrl+W", Click: func(_ *desktop.MenuItem, w *desktop.Window) {
 					if w != nil && w == a.backupWindow {
 						w.Close()
 						return
@@ -190,9 +192,9 @@ func main() {
 					}
 				}},
 			}},
-			{Role: golet.RoleEditMenu},
-			{Label: "Settings", Submenu: []*golet.MenuItem{{Label: "设置…", Accelerator: "CmdOrCtrl+,", Click: run(a.showSettings)}}},
-			{Label: "View", Submenu: []*golet.MenuItem{
+			{Role: desktop.RoleEditMenu},
+			{Label: "Settings", Submenu: []*desktop.MenuItem{{Label: "设置…", Accelerator: "CmdOrCtrl+,", Click: run(a.showSettings)}}},
+			{Label: "View", Submenu: []*desktop.MenuItem{
 				{Label: "跳转到定义", Click: run(func() {
 					if d := a.current(); !a.settingsOpen && !a.schedules.open && d != nil && d.state != nil && d.state.OnDefinition != nil {
 						d.state.OnDefinition(d.state.Cursor())
@@ -206,15 +208,15 @@ func main() {
 				{Label: "Toggle Word Wrap", Click: workspaceAction(func() { a.wrap = !a.wrap })},
 				{Label: "Format Go", Accelerator: "Alt+Shift+F", Click: workspaceAction(a.format)},
 			}},
-			{Role: golet.RoleWindowMenu},
+			{Role: desktop.RoleWindowMenu},
 		}))
 		var err error
-		a.tray, err = golet.NewTray(golet.TrayOptions{ID: "dev.omnicode.editor", Icon: trayIcon(), IconIsTemplate: true, ToolTip: "Omnicode", Menu: golet.NewMenu([]*golet.MenuItem{
-			{Label: "打开 Omnicode", Click: run(func() { a.win.Show(); a.win.Focus() })},
-			{Label: "设置…", Click: run(a.showSettings)}, golet.Separator(),
+		a.tray, err = desktop.NewTray(desktop.TrayOptions{ID: "dev.omnicode.editor", Icon: trayIcon(), IconIsTemplate: true, ToolTip: "omnicode", Menu: desktop.NewMenu([]*desktop.MenuItem{
+			{Label: "打开 omnicode", Click: run(func() { a.win.Show(); a.win.Focus() })},
+			{Label: "设置…", Click: run(a.showSettings)}, desktop.Separator(),
 			{Label: "退出", Click: run(func() {
 				if a.canQuit() {
-					golet.App.Quit()
+					desktop.App.Quit()
 				}
 			})},
 		})})
@@ -222,7 +224,7 @@ func main() {
 			log.Printf("系统状态栏: %v", err)
 		}
 	})
-	if err := golet.App.Run(); err != nil {
+	if err := desktop.App.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

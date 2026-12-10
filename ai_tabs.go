@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 var aiEngines = []string{builtinEngine, "pi-coding-agent", "CodeBuddy CLI", "DSH"}

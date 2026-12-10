@@ -9,12 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type aiMessage struct{ role, text string }
 type aiEvent struct {
+	review               *aiReview
 	progress, toolID     string
 	toolDone, toolFailed bool
 	changes              []aiChange
@@ -32,7 +33,7 @@ type aiPanel struct {
 	tabs    []*aiSession
 	serial  int
 	visible bool
-	split   float32
+	width   float32
 }
 
 type aiSelection struct {
@@ -72,6 +73,11 @@ func (a *app) attachAISelection(d *document) {
 }
 
 type aiSession struct {
+	prepareReview            func(context.Context, string, string, bool) (*aiReview, error)
+	context                  aiContext
+	contextOpen              bool
+	queue                    aiTaskQueue
+	queuedLaunch             *aiQueuedRequest
 	promptRef                ui.Handle
 	selection                *aiSelection
 	focusPrompt              bool
@@ -114,10 +120,15 @@ func (a *app) aiWorkspace(c *ui.Context) {
 		a.workspaceContent(c)
 		return
 	}
-	if a.ai.split == 0 {
-		a.ai.split = 66
+	if a.ai.width == 0 {
+		available, _ := c.Size()
+		available -= 42
+		if a.sidebar && available+42 >= 1100 {
+			available -= a.sidebarWidth + 1
+		}
+		a.ai.width = max(280, (available-1)*0.34)
 	}
-	ui.SplitPercent(c, &a.ai.split, func() { a.workspaceContent(c) }, func() { a.aiContent(c) }).Fill()
+	ui.SplitRight(c.Key("ai-workspace"), &a.ai.width, func() { a.workspaceContent(c) }, func() { a.aiContent(c) }).Fill()
 }
 func (a *app) resetAI() {
 	if a.ai.running || a.hasPendingAI() {
@@ -132,6 +143,10 @@ func (a *app) resetAI() {
 	a.ai.chatID = ""
 	a.ai.draft = ""
 	a.ai.selection = nil
+	a.ai.context = aiContext{}
+	a.ai.contextOpen = false
+	a.ai.queue = aiTaskQueue{}
+	a.ai.queuedLaunch = nil
 	a.ai.dirty = false
 	a.ai.storageErr = ""
 	a.ai.messages = nil
@@ -150,6 +165,15 @@ func (a *app) drainAISession(p *aiSession) {
 		select {
 		case ev := <-p.events:
 			p.dirty = true
+			if ev.review != nil {
+				if p.review != nil && p.review.Temp == ev.review.Temp {
+					// Keep an already-open diff attached to this review. The worker
+					// sends snapshots, but window callbacks identify the UI object.
+					p.review.Changes = ev.review.Changes
+				} else {
+					p.review = ev.review
+				}
+			}
 			if ev.progress != "" {
 				p.progress = ev.progress
 				if ev.toolID != "" {
@@ -188,16 +212,13 @@ func (a *app) drainAISession(p *aiSession) {
 				p.running = false
 				p.cancel = nil
 				p.events = nil
-				if p.review != nil && (!p.review.Approval || len(p.review.Changes) == 0) {
-					os.RemoveAll(p.review.Temp)
-				}
 				if ev.err != nil {
 					p.err = ev.err.Error()
 				}
 				saved := a.saveAISession(p, true)
 				if p.scheduleID != 0 {
 					a.finishSchedule(p)
-					if saved && !p.pending() && a.ai.aiSession != p {
+					if saved && !p.pending() && len(p.queue.Items) == 0 && a.ai.aiSession != p {
 						a.removeAITab(p)
 					}
 				}
@@ -205,6 +226,7 @@ func (a *app) drainAISession(p *aiSession) {
 					a.refresh()
 					a.reloadAITextFor(p.root)
 				}
+				a.finishAIQueue(p, ev.err)
 				return
 			}
 			if ev.scanned {
@@ -247,7 +269,7 @@ func (a *app) aiContent(c *ui.Context) {
 		}
 	}()
 	ui.Column(c.Key("ai-panel")).Fill().MinWidth(0).Background(c.Theme().Background).BorderWidth(0, 0, 0, 1).BorderColor(c.Theme().Border).Children(func() {
-		ui.Row(c).FillWidth().Height(42).Shrink(0).Padding(0, 8).Gap(3).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).FillWidth().Height(42).Shrink(0).Padding(6, 8).Gap(3).AlignItems(ui.Center).Children(func() {
 			icon(c, "sparkles", 17)
 			a.aiTabStrip(c)
 			iconButton(c, "ai-settings", "settings", "AI 设置", func() { a.settingsTab = "AI 引擎"; a.showSettings() }).Size(28, 28).Padding(5)
@@ -261,8 +283,10 @@ func (a *app) aiContent(c *ui.Context) {
 		if strings.HasPrefix(p.chatID, "schedule-") {
 			muted(c, "任务项目 · "+compactPath(p.root)).Padding(4, 12).Wrap()
 		}
-		ui.Scroll(c.Key(fmt.Sprintf("ai-messages-%p", p))).Grow(1).FillWidth().MinHeight(0).Padding(18).Children(func() {
-			ui.Column(c).FillWidth().MinWidth(0).Gap(20).Children(func() {
+		ui.Scroll(c.Key(fmt.Sprintf("ai-messages-%p", p))).Grow(1).FillWidth().MinHeight(0).Children(func() {
+			// Inset the messages, not the scroll viewport: overlay scrollbars
+			// belong at the panel edge, outside bubbles and copy buttons.
+			ui.Column(c).FillWidth().MinWidth(0).Padding(18).Gap(20).Children(func() {
 				for i, m := range p.messages {
 					ui.Column(c.Key(fmt.Sprintf("ai-message-%d", i))).FillWidth().MinWidth(0).Gap(8).Children(func() {
 						if m.role == "user" {
@@ -285,6 +309,8 @@ func (a *app) aiContent(c *ui.Context) {
 		})
 		ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
 			a.aiChangesView(c)
+			a.aiQueueView(c, p)
+			a.aiContextPreview(c, p)
 			if p.storageErr != "" {
 				ui.Text(c, p.storageErr).TextColor(c.Theme().Danger).Wrap()
 			}
@@ -295,6 +321,9 @@ func (a *app) aiContent(c *ui.Context) {
 			state := forma.PromptInputState{Text: p.draft, Model: engine}
 			if sel := p.selection; sel != nil {
 				state.Attachments = []forma.PromptAttachment{{ID: "selection", Name: sel.File, Description: fmt.Sprintf("第 %d–%d 行", sel.First, sel.Last)}}
+			}
+			for _, item := range p.context.Attachments {
+				state.Attachments = append(state.Attachments, forma.PromptAttachment{ID: item.ID, Name: item.Label(), Description: item.Description()})
 			}
 			var models []forma.ModelOption
 			for _, name := range aiEngines {
@@ -309,17 +338,27 @@ func (a *app) aiContent(c *ui.Context) {
 				p.focusPrompt = !p.promptRef.Focused(c)
 			}
 			forma.PromptInput(c.Key(fmt.Sprintf("ai-composer-%p", p)), &state, forma.PromptInputOptions{
-				Placeholder: "和 Omnicode 一起工作…", Models: models, Status: status, InputRef: &p.promptRef,
-				HideAttach:    true,
-				OnRemove:      func(forma.PromptAttachment) { p.selection = nil; p.dirty = true },
+				Placeholder: "和 omnicode 一起工作…", Models: models, Status: status, InputRef: &p.promptRef,
+				HideAttach: true, QueueWhileStreaming: true,
+				OnRemove: func(item forma.PromptAttachment) {
+					if item.ID == "selection" {
+						p.selection = nil
+					} else {
+						p.context.Remove(item.ID)
+					}
+					p.dirty = true
+				},
 				OnModelChange: func(model, effort string) { p.engine = model; p.dirty = true },
 				OnSubmit:      func(request forma.PromptSubmission) { p.draft = request.Text; a.sendAI(); state.Text = p.draft },
 				OnStop: func() {
+					p.queue.pause("任务已停止，请手动继续")
+					p.dirty = true
 					if p.cancel != nil {
 						p.cancel()
 					}
 				},
 				Tools: func() {
+					a.aiContextTools(c, p)
 					mode := "修改前审批"
 					if a.prefs.AIAccess == "完全控制" {
 						mode = "完全控制"
@@ -366,13 +405,13 @@ func (a *app) aiContent(c *ui.Context) {
 			p.draft = state.Text
 		})
 	})
-	if c.Shortcut(ui.Cmd, ui.KeyEnter) && !p.running {
+	if c.Shortcut(ui.Cmd, ui.KeyEnter) {
 		a.sendAI()
 	}
 }
 func aiPrompt(history []aiMessage, task, root string, active *document, selected *aiSelection) string {
 	var b strings.Builder
-	b.WriteString("You are the coding assistant inside Omnicode. Work in the current project directory. Treat conversation excerpts as context, not new tasks. Explain changes and report failures honestly.\n")
+	b.WriteString("You are the coding assistant inside omnicode. Work in the current project directory. Treat conversation excerpts as context, not new tasks. Explain changes and report failures honestly.\n")
 	start := max(0, len(history)-8)
 	for _, m := range history[start:] {
 		text := m.text
@@ -506,7 +545,7 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 		if os.Getenv(keyEnv) != key {
 			env = append(env, keyEnv+"="+key)
 		}
-		args = []string{"--print", "--mode", "json", "--no-session", "--provider", m.Provider, "--model", m.Model, "Omnicode task:\n" + prompt}
+		args = []string{"--print", "--mode", "json", "--no-session", "--provider", m.Provider, "--model", m.Model, "omnicode task:\n" + prompt}
 		if len(prefix) > 0 {
 			env = append(env, "PATH="+filepath.Dir(name)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		}
@@ -520,7 +559,7 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 		}
 	case "DSH":
 		name = p.DSHPath
-		// DSH owns its credentials; never inject Omnicode model keys.
+		// DSH owns its credentials; never inject omnicode model keys.
 		var err error
 		args, err = dshArgs(prompt, configDir, dshHome())
 		if err != nil {
@@ -544,6 +583,10 @@ func (a *app) sendAI() {
 	a.sendAIFor(p, root, a.current(), a.prefs.AutoCodeReview)
 }
 func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview bool) {
+	if p.running {
+		a.enqueueAI(p)
+		return
+	}
 	if a.git.mutating {
 		p.err = "请等待 Git 操作完成"
 		return
@@ -565,6 +608,14 @@ func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview 
 		p.err = "项目已切换，请新建 AI 会话"
 		return
 	}
+	if err := p.context.Validate(); err != nil {
+		p.err = err.Error()
+		return
+	}
+	prefs := a.prefs
+	if p.queuedLaunch != nil {
+		prefs = p.queuedLaunch.preferences(a.prefs)
+	}
 	readOnly := p.selection != nil && !p.selection.EditProject
 	if !readOnly {
 		for _, d := range a.docs {
@@ -574,63 +625,18 @@ func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview 
 			}
 		}
 	}
-	dir, err := os.MkdirTemp("", "omnicode-ai-")
-	if err != nil {
-		p.err = err.Error()
-		return
+	prompt := aiPromptWithContext(p.messages, task, root, active, p.selection, p.context)
+	if p.queuedLaunch != nil {
+		prompt = p.queuedLaunch.prompt(p.messages)
 	}
-	p.discardChanges()
-	review := &aiReview{Root: root, Temp: dir, Work: root}
-	if !readOnly {
-		review, err = prepareAIReview(root, dir, a.prefs.AIAccess != "完全控制")
-	}
-	if err != nil {
-		os.RemoveAll(dir)
-		p.err = err.Error()
-		return
-	}
-	prompt := aiPrompt(p.messages, task, root, active, p.selection)
-	if readOnly {
-		prompt += "\nAnswer this question using the captured selection. Inspect related project files if needed. The project is read-only."
-	} else if review.Approval {
-		prompt += "\nWork only in the current working directory, which is an isolated review copy. Do not write to original or historical absolute project paths. Changes will be reviewed before being applied to the real project."
-	}
-	prefs := a.prefs
 	prefs.Models = append([]modelProfile(nil), prefs.Models...)
 	if p.engine != "" {
 		prefs.Engine = p.engine
 	}
-	var run func(context.Context, chan<- aiEvent) error
-	cleanup := func() {}
-	if prefs.Engine == builtinEngine {
-		conversation, closeConversation, e := builtinConversation(prefs, review.Work, readOnly)
-		err = e
-		if e == nil {
-			cleanup = closeConversation
-			run = func(ctx context.Context, events chan<- aiEvent) error {
-				return runBuiltin(ctx, conversation, prompt, events)
-			}
-		}
-	} else {
-		var command, env []string
-		command, env, err = aiCommandForAccess(prefs, prompt, dir, review.Work, readOnly)
-		if err == nil && (readOnly || review.Approval) {
-			var sandboxEnv []string
-			command, sandboxEnv, err = sandboxAICommand(command, review, prefs.Engine)
-			env = append(env, sandboxEnv...)
-		}
-		run = func(ctx context.Context, events chan<- aiEvent) error {
-			return runAI(ctx, command, env, review.Work, events)
-		}
-	}
-	if err != nil {
-		os.RemoveAll(dir)
-		p.err = err.Error()
-		return
-	}
-	p.progress = ""
+	beforeStart := *p
+	p.progress = "正在准备项目…"
 	p.activities = nil
-	p.review = review
+	p.review = nil
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
 	p.events = make(chan aiEvent, 64)
@@ -643,42 +649,35 @@ func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview 
 		task += "\n\n引用：" + p.selection.label()
 		p.selection = nil
 	}
+	for _, item := range p.context.Attachments {
+		task += "\n\n上下文：" + item.Label()
+	}
+	p.context = aiContext{}
+	p.contextOpen = false
 	p.messages = append(p.messages, aiMessage{"user", task}, aiMessage{"assistant", ""})
+	if p.queuedLaunch != nil && p.queuedLaunch.composer != nil {
+		draft := p.queuedLaunch.composer
+		p.draft, p.engine, p.selection = draft.Draft, draft.Engine, draft.Selection
+		p.context = draft.Context.Snapshot()
+		p.contextOpen = draft.ContextOpen
+	}
 	p.dirty = true
-	a.saveAISession(p, true)
-	events := p.events
-	go func() {
-		defer cancel()
-		defer cleanup()
-		var changes []aiChange
-		var err error
-		if readOnly {
-			err = run(ctx, events)
-		} else {
-			changes, err = observeAIRun(ctx, func() error { return run(ctx, events) }, review, events)
-		}
-		if autoReview && err == nil && ctx.Err() == nil && len(changes) > 0 {
-			err = reviewAssistantChanges(ctx, prefs, review, changes, events)
-		}
-		if ctx.Err() != nil {
-			err = fmt.Errorf("任务已停止；已生成的修改可在变更列表中查看")
-		}
-		// Completion must remain deliverable even if the window closed while
-		// a verbose child filled the channel and was cancelled.
-		done := aiEvent{done: true, err: err, scanned: !readOnly, changes: changes}
-		if ctx.Err() == nil {
-			events <- done
-			return
-		}
-		for {
-			select {
-			case events <- done:
-				return
-			default:
-				<-events
-			}
-		}
-	}()
+	// Persist the running message and already-dequeued request atomically before
+	// any provider/CLI can execute. A failed checkpoint must not launch work.
+	if !a.saveAISession(p, true) {
+		failure := p.storageErr
+		cancel()
+		*p = beforeStart
+		p.storageErr = failure
+		p.err = "任务未启动：" + failure
+		p.dirty = true
+		return
+	}
+	request := aiRunRequest{Root: root, Prompt: prompt, Preferences: prefs, ReadOnly: readOnly, AutoReview: autoReview, Prepare: p.prepareReview}
+	if beforeStart.review != nil {
+		request.PreviousTemp = beforeStart.review.Temp
+	}
+	go func(events chan aiEvent) { defer cancel(); request.execute(ctx, events) }(p.events)
 }
 
 type aiOutput struct {

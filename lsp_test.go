@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
+	"omnicode/internal/editor"
+	"omnicode/internal/ui"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +55,7 @@ func TestBundledLanguageServers(t *testing.T) {
 	for _, tc := range []struct{ kind, name, text, needle, want string }{
 		{"go", "main.go", "package main\nimport \"fmt\"\nfunc main(){fmt.Pr}\n", "fmt.Pr", "Println"},
 		{"typescript", "main.ts", "const person = { name: 'Omni', age: 2 };\nperson.na", "person.na", "name"},
+		{"python", "main.py", "class User:\n    name: str\nuser = User()\nuser.na", "user.na", "name"},
 		{"html", "index.html", "<div cl", "cl", "class"},
 		{"css", "style.css", "body { col", "col", "color"},
 	} {

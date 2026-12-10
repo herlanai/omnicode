@@ -3,7 +3,7 @@ package main
 import (
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 type explorerUpdate struct {

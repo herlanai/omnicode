@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 func TestDatabaseSettingsMultipleConnections(t *testing.T) {
@@ -46,7 +46,7 @@ func TestDatabaseSettingsMultipleConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !a.settingsOpen || a.database.open || a.database.busy || len(a.database.connections) != 2 || a.database.draft != nil {
-		t.Fatal("settings save should return to shared list without connecting")
+		t.Fatalf("settings save: settings=%v panel=%v busy=%v connections=%d draft=%+v error=%s", a.settingsOpen, a.database.open, a.database.busy, len(a.database.connections), a.database.draft, a.database.err)
 	}
 	if err = v.Click("编辑连接 本地开发"); err != nil {
 		t.Fatal(err)

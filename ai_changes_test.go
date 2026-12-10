@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"github.com/HyperparameterSI/golet/backend/ui"
 	"image/png"
+	"omnicode/internal/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -167,7 +167,7 @@ func TestDSHLiveApproval(t *testing.T) {
 		t.Fatal("original changed without approval")
 	}
 	if !a.hasPendingAI() {
-		// Diagnostics contain model output only in this opt-in test with no configured Omnicode key.
+		// Diagnostics contain model output only in this opt-in test with no configured omnicode key.
 		t.Fatalf("no proposal from DSH: %s", a.ai.messages[len(a.ai.messages)-1].text)
 	}
 	a.approveAIChanges(map[string]bool{"note.txt": true})

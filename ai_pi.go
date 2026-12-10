@@ -14,10 +14,10 @@ func piRuntimeAt(resources string) (string, []string, error) {
 	for _, path := range []string{node, entry} {
 		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
-			return "", nil, fmt.Errorf("内置 Pi 运行时不完整，请重新安装 Omnicode")
+			return "", nil, fmt.Errorf("内置 Pi 运行时不完整，请重新安装 omnicode")
 		}
 		if path == node && info.Mode().Perm()&0111 == 0 {
-			return "", nil, fmt.Errorf("内置 Pi 运行时不可执行，请重新安装 Omnicode")
+			return "", nil, fmt.Errorf("内置 Pi 运行时不可执行，请重新安装 omnicode")
 		}
 	}
 	return node, []string{entry}, nil

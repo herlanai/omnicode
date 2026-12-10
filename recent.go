@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/plugins/sqlite"
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"github.com/herlanai/omnigo/omniui/plugins/sqlite"
+	"omnicode/internal/ui"
 )
 
 type recentProject struct {
@@ -22,7 +22,7 @@ func openProjectStore(path string) (*projectStore, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	db, err := sqlite.Open(context.Background(), path, sqlite.OpenOptions{BusyTimeout: 500 * time.Millisecond})
+	db, err := sqlite.Open(context.Background(), path, sqlite.Options{BusyTimeout: 500 * time.Millisecond})
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func openProjectStore(path string) (*projectStore, error) {
 }
 func (s *projectStore) remember(path string) error {
 	_, err := s.db.Transaction(context.Background(), []sqlite.Statement{
-		{SQL: `INSERT INTO recent_projects(path, opened_at) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at`, Args: []any{path, time.Now().UnixNano()}},
+		{SQL: `INSERT INTO recent_projects(path, opened_at) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at`, Params: []any{path, time.Now().UnixNano()}},
 		{SQL: `DELETE FROM recent_projects WHERE path NOT IN (SELECT path FROM recent_projects ORDER BY opened_at DESC, path LIMIT 20)`},
 	})
 	return err
@@ -77,12 +77,21 @@ func (s *projectStore) remove(path string) error {
 	return err
 }
 func (a *app) initProjectStore() {
-	dir, err := os.UserConfigDir()
+	dir := configurationRoot
+	var err error
+	if dir == "" {
+		dir, err = os.UserConfigDir()
+		if err != nil {
+			a.report(err)
+			return
+		}
+	}
+	path, err := projectStorePath(dir)
 	if err != nil {
 		a.report(err)
 		return
 	}
-	store, err := openProjectStore(filepath.Join(dir, "Omnicode", "cache.sqlite"))
+	store, err := openProjectStore(path)
 	if err != nil {
 		a.report(fmt.Errorf("项目记录不可用：%w", err))
 		return
@@ -95,6 +104,21 @@ func (a *app) initProjectStore() {
 	} else {
 		a.loadRecent()
 	}
+}
+
+// Reuse an existing database, including its WAL files, on case-sensitive disks.
+// A display-name change must not silently create an empty profile.
+func projectStorePath(configDir string) (string, error) {
+	current := filepath.Join(configDir, "omnicode", "cache.sqlite")
+	legacy := filepath.Join(configDir, "Omnicode", "cache.sqlite")
+	for _, path := range []string{current, legacy} {
+		if _, err := os.Stat(path); err == nil {
+			return path, nil
+		} else if !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return current, nil
 }
 func (a *app) loadRecent() {
 	if a.projects == nil {
@@ -126,7 +150,7 @@ func compactPath(path string) string {
 	return path
 }
 func (a *app) recentView(c *ui.Context) {
-	ui.Column(c).Width(320).MaxWidth(320).Gap(8).Margin(16, 0, 0, 0).Children(func() {
+	ui.Column(c).FillWidth().Gap(8).Margin(16, 0, 0, 0).Children(func() {
 		muted(c, "最近项目")
 		ui.Scroll(c.Key("recent-projects")).FillWidth().Height(float32(min(len(a.recent), 4) * 48)).Children(func() {
 			ui.Column(c).FillWidth().Gap(2).Children(func() {

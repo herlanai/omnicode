@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
-	"github.com/HyperparameterSI/golet/backend/ui/markdown"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/forma"
+	"omnicode/internal/markdown"
+	"omnicode/internal/ui"
 )
 
 type gitReviewUI struct {
@@ -22,7 +22,7 @@ type gitReviewUI struct {
 	status                                 string
 	fileSnapshot                           *GitReviewSnapshot
 	engine                                 string
-	window                                 *golet.Window
+	window                                 *desktop.Window
 	root, scope, prompt, output, err, meta string
 	ocr, busy                              bool
 	metaExpanded                           bool
@@ -209,7 +209,7 @@ func currentFileSnapshot(root string, d *document) (GitReviewSnapshot, error) {
 }
 
 func (a *app) openReviewWindow(r *gitReviewUI, title string) {
-	r.window = golet.NewWindow(golet.WindowOptions{Title: "代码审查", TitleBarStyle: golet.TitleBarHiddenInset, TrafficLightPosition: &golet.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1000, Height: 760, MinWidth: 700, MinHeight: 520, Content: ui.View(func(c *ui.Context) {
+	r.window = desktop.NewWindow(desktop.WindowOptions{Title: "代码审查", TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1000, Height: 760, MinWidth: 700, MinHeight: 520, Content: ui.View(func(c *ui.Context) {
 		c.SetTheme(a.theme)
 		if r.busy {
 			c.After(50 * time.Millisecond)

@@ -5,7 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
-	golet "github.com/HyperparameterSI/golet/backend"
+	"omnicode/internal/desktop"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,7 +23,7 @@ func TestWebPreviewNative(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "app.js"), []byte(`document.getElementById('result').textContent='ready'`), 0644)
 	a := newApp(root)
 	ready := make(chan *webPreview, 1)
-	golet.App.WhenReady(func() {
+	desktop.App.WhenReady(func() {
 		a.previewWeb(filepath.Join(root, "index.html"))
 		ready <- a.webPreviews[filepath.Join(root, "index.html")]
 	})
@@ -31,7 +31,7 @@ func TestWebPreviewNative(t *testing.T) {
 	if p == nil {
 		t.Fatal("preview failed", a.notice)
 	}
-	defer golet.RunOnMain(func() { p.window.Destroy() })
+	defer desktop.RunOnMain(func() { p.window.Destroy() })
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var result any

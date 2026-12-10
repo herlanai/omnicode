@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	golet "github.com/HyperparameterSI/golet/backend"
-	"github.com/HyperparameterSI/golet/backend/plugins/sqlite"
-	"github.com/HyperparameterSI/golet/backend/ui"
-	"github.com/HyperparameterSI/golet/backend/ui/editor"
-	"github.com/HyperparameterSI/golet/backend/ui/forma"
+	"github.com/herlanai/omnigo/omniui/plugins/sqlite"
+	desktop "omnicode/internal/desktop"
+	"omnicode/internal/editor"
+	"omnicode/internal/forma"
+	"omnicode/internal/ui"
 )
 
 type dbHistory struct{ Connection, SQL string }
@@ -242,7 +242,7 @@ func (a *app) browseDatabase(table string, offset int, structure bool) {
 }
 func (a *app) runDatabaseSQL() {
 	a.executeDatabaseSQL(func(conn dbConnection, statement string) (bool, error) {
-		answer, err := golet.Dialog.Message(golet.MessageOptions{Parent: a.win, Message: "执行数据库修改？", Detail: conn.Name + " · " + conn.Engine + "\n" + statement, Buttons: []string{"取消", "执行修改"}, DefaultButton: 0, CancelButton: 0})
+		answer, err := desktop.Dialog.Message(desktop.MessageOptions{Parent: a.win, Message: "执行数据库修改？", Detail: conn.Name + " · " + conn.Engine + "\n" + statement, Buttons: []string{"取消", "执行修改"}, DefaultButton: 0, CancelButton: 0})
 		return answer.Button == 1, err
 	})
 }
@@ -340,7 +340,9 @@ func (a *app) databaseSidebar(c *ui.Context) {
 										a.selectDatabase(conn.ID)
 									}
 									a.browseDatabase(table, 0, false)
-								}).FillWidth().Justify(ui.Start).Disabled(p.busy).Tooltip(table).ContextMenu(func(m *ui.Menu) {
+								}).FillWidth().Justify(ui.Start).AlignItems(ui.Center).Children(func() {
+									ui.Text(c.Key("name"), table).FontSize(c.Theme().FontSize).FontWeight(500).Grow(1).MinWidth(0)
+								}).Disabled(p.busy).Tooltip(table).ContextMenu(func(m *ui.Menu) {
 									if m.Item("查看表结构").Chosen() && !p.busy {
 										if p.active != conn.ID {
 											a.selectDatabase(conn.ID)
@@ -464,7 +466,7 @@ func (a *app) databaseForm(c *ui.Context) {
 				field("数据库文件", &d.Path, false)
 				ui.Row(c).Gap(8).Children(func() {
 					action(c, "db-pick", "选择文件", func() {
-						result, e := golet.Dialog.Open(golet.OpenDialogOptions{Parent: a.win, Title: "选择 SQLite 数据库"})
+						result, e := desktop.Dialog.Open(desktop.OpenDialogOptions{Parent: a.win, Title: "选择 SQLite 数据库"})
 						if e != nil {
 							p.err = e.Error()
 						} else if len(result) > 0 {
@@ -472,7 +474,7 @@ func (a *app) databaseForm(c *ui.Context) {
 						}
 					}).Disabled(p.busy)
 					action(c, "db-create", "新建 SQLite 文件", func() {
-						path, e := golet.Dialog.Save(golet.SaveDialogOptions{Parent: a.win, Title: "新建 SQLite 数据库", DefaultPath: "database.sqlite"})
+						path, e := desktop.Dialog.Save(desktop.SaveDialogOptions{Parent: a.win, Title: "新建 SQLite 数据库", DefaultPath: "database.sqlite"})
 						if e != nil {
 							p.err = e.Error()
 							return
@@ -480,7 +482,7 @@ func (a *app) databaseForm(c *ui.Context) {
 						if path == "" {
 							return
 						}
-						db, e := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+						db, e := sqlite.Open(context.Background(), path, sqlite.Options{})
 						if e != nil {
 							p.err = e.Error()
 							return
@@ -495,7 +497,7 @@ func (a *app) databaseForm(c *ui.Context) {
 				field("API Token", &d.Token, true)
 				muted(c, "使用具有目标账户 D1 Read / Edit 权限的 API Token。").Wrap()
 			}
-			muted(c, "连接信息和凭据保存在本机 Omnicode 配置数据库中。").Wrap()
+			muted(c, "连接信息和凭据保存在本机 omnicode 配置数据库中。").Wrap()
 			if p.err != "" {
 				ui.Text(c, p.err).TextColor(c.Theme().Danger).Wrap()
 			}
@@ -634,7 +636,7 @@ func (a *app) databaseResults(c *ui.Context) {
 	})
 }
 func (a *app) exportDatabaseResult(count int) {
-	path, e := golet.Dialog.Save(golet.SaveDialogOptions{Parent: a.win, Title: "导出当前结果", DefaultPath: "query-result.csv"})
+	path, e := desktop.Dialog.Save(desktop.SaveDialogOptions{Parent: a.win, Title: "导出当前结果", DefaultPath: "query-result.csv"})
 	if e != nil {
 		a.database.err = e.Error()
 		return

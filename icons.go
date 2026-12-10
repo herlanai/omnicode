@@ -3,10 +3,13 @@ package main
 import (
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
 
 var icons = map[string]*ui.SVG{}
+
+// The outside of a 12px top-left quarter circle, used as shell decoration.
+var workspaceCorner = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12"><path d="M0 0H12A12 12 0 0 0 0 12Z" fill="currentColor" stroke="none"/></svg>`))
 
 func init() {
 	paths := map[string]string{

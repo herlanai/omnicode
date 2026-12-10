@@ -2,11 +2,59 @@ package main
 
 import (
 	"context"
+	"image/png"
+	"os"
 	"testing"
 	"time"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
+	"omnicode/internal/ui"
 )
+
+func TestDatabaseTableNamesLeftAligned(t *testing.T) {
+	a := newApp("")
+	a.database.connections = []dbConnection{{ID: "alignment", Name: "pop-test", Engine: "SQLite"}}
+	a.database.active = "alignment"
+	tree := a.database.tree("alignment")
+	tree.expanded, tree.loaded = true, true
+	tree.tables = []string{"accurate_monthly_points", "activity_address", "activity_badge", "activity_badge_assist_log_with_a_very_long_name"}
+	for _, width := range []int{240, 320} {
+		v := ui.NewTester(a.databaseSidebar, width, 640)
+		for _, table := range tree.tables {
+			row, ok := v.Find(table)
+			if !ok {
+				t.Fatalf("missing table %s", table)
+			}
+			found := false
+			for _, node := range v.Runtime.Surface.Accessibility() {
+				if node.Role != "text" || node.Label != table {
+					continue
+				}
+				text, ok := v.Find(node.ID)
+				if !ok || text.X != row.X+12 || text.X+text.W > row.X+row.W {
+					t.Fatalf("width=%d table=%s row=%+v text=%+v", width, table, row, text)
+				}
+				found = true
+			}
+			if !found {
+				t.Fatalf("table %s has no left-aligned text", table)
+			}
+		}
+		if os.Getenv("OMNICODE_DATABASE_SCREENSHOT") != "" {
+			if err := os.MkdirAll("artifacts", 0755); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Create("artifacts/database-table-alignment.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = png.Encode(f, v.Image())
+			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
 
 func TestDatabaseConnectionTree(t *testing.T) {
 	first, second := testDB(t), testDB(t)

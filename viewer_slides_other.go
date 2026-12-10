@@ -2,7 +2,7 @@
 
 package main
 
-import "github.com/HyperparameterSI/golet/backend/ui"
+import "omnicode/internal/ui"
 
 func (a *app) previewSlides(d *document) {
 	if d != nil && d.slides != nil {

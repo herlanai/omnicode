@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/HyperparameterSI/golet/backend/ui"
 	"github.com/xuri/excelize/v2"
+	"omnicode/internal/ui"
 )
 
 func officeScreenshot(t *testing.T, name string, tester *ui.Tester) {
@@ -82,7 +82,7 @@ func TestSpreadsheetReadEditAndConflict(t *testing.T) {
 		t.Fatal(e)
 	}
 	if a.current().sheet.cell != "B1" {
-		t.Fatal("table cell click did not select address")
+		t.Fatalf("table cell click did not select address: %s", a.current().sheet.cell)
 	}
 	if e = tester.Click("单元格内容"); e != nil {
 		t.Fatal(e)
