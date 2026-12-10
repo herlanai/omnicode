@@ -257,7 +257,7 @@ func (w *Window) content(s host.WindowServices) host.ContentWindowOptions {
 		},
 		AfterMount: func(*native.Surface) { w.runtime.AfterMount() }, CanClose: w.canClose,
 		// App popups share OmniGo's menu styling; the macOS menu bar remains native.
-		NativeContextMenus: false,
+		NativeContextMenus: true,
 		HandleKey:          w.runtime.BeforeKey, HandleText: w.runtime.BeforeText, HandlePointer: w.runtime.BeforePointer,
 		Close: w.didClose,
 	}

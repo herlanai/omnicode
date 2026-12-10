@@ -37,6 +37,7 @@ type app struct {
 	prefs                      preferences
 	settingsOpen               bool
 	settingsTab, settingsError string
+	settingsSnapshot           string
 	modelEdit                  int
 	systemDark                 bool
 	tray                       *desktop.Tray

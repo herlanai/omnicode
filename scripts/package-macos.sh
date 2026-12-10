@@ -8,6 +8,7 @@ stage=$(mktemp -d "$PWD/bin/.omnicode-package.XXXXXX")
 mount=""
 cleanup() {
   if [[ -n "$mount" ]]; then hdiutil detach "$mount" >/dev/null 2>&1 || true; fi
+  chmod -R u+w "$stage"
   rm -rf "$stage"
 }
 trap cleanup EXIT
@@ -47,6 +48,7 @@ codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 plutil -lint "$app/Contents/Info.plist"
 # Replace only generated build outputs after the new bundle passes validation.
+if [[ -d "$build_dir/omnicode.app" ]]; then chmod -R u+w "$build_dir/omnicode.app"; fi
 rm -rf "$build_dir/omnicode.app"
 mv "$app" "$build_dir/omnicode.app"
 app="$build_dir/omnicode.app"

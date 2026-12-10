@@ -166,3 +166,42 @@ func TestSettingsAndScheduleSharedNavigation(t *testing.T) {
 		t.Fatal("shared navigation lost page state")
 	}
 }
+
+func TestThemeSelectionAppliesAndPersistsBetweenFrames(t *testing.T) {
+	a := newApp(t.TempDir())
+	a.prefs.Theme = "跟随系统"
+	a.applyAppearance()
+	store, err := openProjectStore(filepath.Join(t.TempDir(), "settings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.db.Close()
+	a.projects = store
+	a.settingsOpen = true
+	a.settingsTab = "外观"
+	v := ui.NewTester(a.view, 1000, 850)
+	defer v.Close()
+	current := "跟随系统"
+	for _, choice := range []string{"深色", "浅色", "跟随系统"} {
+		if err := v.Click("选择: " + current); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Click(choice); err != nil {
+			t.Fatal(err)
+		}
+		v.Frame()
+		dark := choice == "深色" || choice == "跟随系统" && a.systemDark
+		want := ui.Hex("#ffffff")
+		if dark {
+			want = ui.Hex("#202121")
+		}
+		if a.theme.Background != want {
+			t.Fatalf("%s not applied: %v", choice, a.theme.Background)
+		}
+		saved, err := store.settings()
+		if err != nil || saved.Theme != choice {
+			t.Fatalf("%s not persisted: %s, %v", choice, saved.Theme, err)
+		}
+		current = choice
+	}
+}

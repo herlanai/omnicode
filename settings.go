@@ -175,6 +175,8 @@ func (a *app) showSettings() {
 	a.schedules.open = false
 	a.sidebar = true
 	a.settingsOpen = true
+	snapshot, _ := json.Marshal(a.prefs)
+	a.settingsSnapshot = string(snapshot)
 	if a.settingsTab == "" {
 		a.settingsTab = "外观"
 	}
@@ -212,7 +214,12 @@ func (a *app) settingsView(c *ui.Context) {
 		a.databaseSettings(c)
 		return
 	}
-	before, _ := json.Marshal(a.prefs)
+	// Native controls update preferences between frames, before this view runs.
+	// Compare against the last rendered state, not a snapshot of this frame.
+	if a.settingsSnapshot == "" {
+		before, _ := json.Marshal(a.prefs)
+		a.settingsSnapshot = string(before)
+	}
 	ui.Scroll(c.Key("settings-body-" + a.settingsTab)).Grow(1).MinWidth(0).FillHeight().AlignItems(ui.Center).Padding(32).Children(func() {
 		ui.Column(c).FillWidth().MaxWidth(720).Gap(16).Children(func() {
 			if a.settingsTab == "AI 引擎" {
@@ -226,8 +233,10 @@ func (a *app) settingsView(c *ui.Context) {
 		})
 	})
 	after, _ := json.Marshal(a.prefs)
-	if string(before) != string(after) {
+	if a.settingsSnapshot != string(after) {
+		a.settingsSnapshot = string(after)
 		a.savePreferences()
+		c.After(0)
 	}
 }
 func (a *app) savePreferences() {
