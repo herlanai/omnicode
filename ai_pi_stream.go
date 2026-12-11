@@ -11,6 +11,7 @@ import (
 type aiEventStream struct {
 	ctx               context.Context
 	events            chan<- aiEvent
+	codex, completed  bool
 	buddy             bool
 	buddyPartial      bool
 	pending           []byte
@@ -51,6 +52,9 @@ func (s *aiEventStream) flush() error {
 		}
 	}
 	s.pending = nil
+	if s.codex && !s.completed && s.failure == nil {
+		return fmt.Errorf("Codex 未完成回复，请检查 CLI 登录和模型权限")
+	}
 	return s.failure
 }
 func (s *aiEventStream) text(delta string) error {
@@ -67,6 +71,9 @@ func (s *aiEventStream) text(delta string) error {
 func (s *aiEventStream) line(line []byte) error {
 	if len(bytes.TrimSpace(line)) == 0 {
 		return nil
+	}
+	if s.codex {
+		return s.codexLine(line)
 	}
 	if s.buddy {
 		return s.buddyLine(line)

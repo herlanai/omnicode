@@ -17,6 +17,8 @@ func sandboxAICommand(command []string, r *aiReview, engine string) ([]string, [
 	}
 	paths := []string{r.Temp}
 	switch engine {
+	case codexEngine:
+		paths = append(paths, codexHome())
 	case "DSH":
 		paths = append(paths, dshHome())
 	case "CodeBuddy CLI":

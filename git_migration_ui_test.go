@@ -321,3 +321,33 @@ func TestGitCommitPreflightAndPushFailure(t *testing.T) {
 		t.Fatal(msg, e)
 	}
 }
+
+func TestGitPushAfterCheckbox(t *testing.T) {
+	for _, width := range []int{242, 360} {
+		a := newApp(t.TempDir())
+		v := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.theme); a.gitChangesPanel(c) }, width, 540)
+		r, ok := v.Find("提交后推送")
+		if !ok || r.W < 50 {
+			t.Fatalf("missing checkbox at width %d: %+v", width, r)
+		}
+		check := func(want bool) {
+			t.Helper()
+			v.Frame()
+			for _, node := range v.Runtime.Surface.Accessibility() {
+				if node.Label == "提交后推送" && node.Role == "checkbox" {
+					if node.Checked != want || a.git.advanced.pushAfter != want {
+						t.Fatalf("width %d: checked=%v pushAfter=%v want=%v", width, node.Checked, a.git.advanced.pushAfter, want)
+					}
+					return
+				}
+			}
+			t.Fatal("missing push checkbox")
+		}
+		check(false)
+		v.ClickAt(r.X+8, r.Y+r.H/2)
+		check(true)
+		v.ClickAt(r.X+42, r.Y+r.H/2)
+		check(false)
+		v.Close()
+	}
+}

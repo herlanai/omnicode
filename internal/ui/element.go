@@ -15,7 +15,7 @@ type node struct {
 	hasEdgeBorder                  bool
 	fontWeight                     int
 	radiusSet                      bool
-	expanded, checked              bool
+	expanded, checked, checkedSet  bool
 	margin                         []float32
 	imageSource                    ImageSource
 	imageFit                       ImageFit
@@ -185,7 +185,7 @@ func (e Element) SingleLine() Element {
 }
 func (e Element) Password() Element       { e.n.password = true; return e }
 func (e Element) Expanded(v bool) Element { e.n.expanded = v; return e }
-func (e Element) Checked(v bool) Element  { e.n.checked = v; return e }
+func (e Element) Checked(v bool) Element  { e.n.checked, e.n.checkedSet = v, true; return e }
 func (e Element) Selectable() Element {
 	if e.n.kind == "text" {
 		e.n.kind = "selectable"
@@ -363,7 +363,11 @@ func (n *node) compile() *native.Element {
 	if n.minHeight > 0 {
 		e.MinHeight(float64(n.minHeight))
 	}
-	e.Expanded(n.expanded).Checked(n.checked)
+	e.Expanded(n.expanded)
+	// Native controls may already have a checked value bound to application state.
+	if n.checkedSet {
+		e.Checked(n.checked)
+	}
 	e.Grow(float64(n.grow)).Gap(float64(n.gap)).Padding(float64(n.padding)).Disabled(n.disabled).ReadOnly(n.readonly)
 	if n.fontSize > 0 {
 		e.FontSize(float64(max(6, min(72, n.fontSize))))

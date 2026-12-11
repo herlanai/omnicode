@@ -6,9 +6,9 @@ import (
 	"omnicode/internal/ui"
 )
 
-var aiEngines = []string{builtinEngine, "pi-coding-agent", "CodeBuddy CLI", "DSH"}
+var aiEngines = []string{builtinEngine, codexEngine, "pi-coding-agent", "CodeBuddy CLI", "DSH"}
 
-// selectedAIEngine is shared by the composer and manually requested reviews.
+// selectedAIEngine is shared by the composer and Git AI actions.
 func (a *app) selectedAIEngine() string {
 	if a.ai.aiSession != nil && a.ai.engine != "" {
 		return a.ai.engine

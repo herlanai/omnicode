@@ -66,7 +66,7 @@ func runGitSnapshotAI(ctx context.Context, prefs preferences, root string, snaps
 			return runBuiltin(ctx, conversation, instruction, events)
 		}
 	} else {
-		command, env, e := aiCommand(prefs, instruction, temp, temp)
+		command, env, e := aiCommandForAccess(prefs, instruction, temp, temp, true)
 		if e != nil {
 			return "", e
 		}
@@ -122,19 +122,30 @@ func runGitSnapshotAI(ctx context.Context, prefs preferences, root string, snaps
 		}
 	}
 }
-func (a *app) gitGenerateMessage() {
+
+// Snapshot the active composer on the UI thread before starting Git work.
+func (a *app) gitAIPreferences() preferences {
 	prefs := a.prefs
 	prefs.Models = append([]modelProfile(nil), prefs.Models...)
+	prefs.Engine = a.selectedAIEngine()
+	if session := a.ai.aiSession; session != nil {
+		prefs.choice = session.choice
+		prefs.applyProfile()
+	}
+	return prefs
+}
+
+func (a *app) gitGenerateMessage() {
+	prefs := a.gitAIPreferences()
 	a.gitServiceTask(false, "ai-message", func(g *gitService, root string) gitPanelEvent {
 		snapshot, e := g.gitReviewSnapshot(root, "staged")
 		if e != nil {
 			return gitPanelEvent{err: e}
 		}
-		text, e := runGitSnapshotAI(g.ctx, prefs, root, snapshot, true, "", func(ev aiEvent) {
-			if g.progress != nil {
-				g.progress("AI 正在生成提交说明…")
-			}
-		})
+		if g.progress != nil {
+			g.progress(aiEngineLabel(prefs.Engine) + " 正在生成提交说明…")
+		}
+		text, e := runGitSnapshotAI(g.ctx, prefs, root, snapshot, true, "", func(aiEvent) {})
 		if e == nil && strings.TrimSpace(text) == "" {
 			e = fmt.Errorf("未生成提交说明，请重试")
 		}
@@ -151,16 +162,13 @@ func (a *app) showGitReview(ocr bool) {
 		return
 	}
 	if a.gitReview != nil && a.gitReview.root == a.root {
-		if !a.gitReview.busy {
-			a.gitReview.engine = a.selectedAIEngine()
-			if ocr {
-				a.gitReview.ocr = true
-			}
+		if !a.gitReview.busy && ocr {
+			a.gitReview.ocr = true
 		}
 		a.gitReview.window.Show()
 		return
 	}
-	r := &gitReviewUI{root: a.root, scope: "all", ocr: ocr, engine: a.selectedAIEngine()}
+	r := &gitReviewUI{root: a.root, scope: "all", ocr: ocr}
 	a.gitReview = r
 	a.openReviewWindow(r, filepath.Base(r.root))
 }
@@ -176,7 +184,7 @@ func (a *app) reviewCurrentFile(d *document) {
 		return
 	}
 	a.ai.err = ""
-	r := &gitReviewUI{root: root, scope: s.Scope, ocr: true, fileSnapshot: &s, engine: a.selectedAIEngine()}
+	r := &gitReviewUI{root: root, scope: s.Scope, ocr: true, fileSnapshot: &s}
 	a.startGitReview(r)
 	a.openReviewWindow(r, s.Files[0].Path)
 }
@@ -271,12 +279,8 @@ func (a *app) startGitReview(r *gitReviewUI) {
 	r.events = make(chan gitReviewEvent, 64)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel = cancel
-	prefs := a.prefs
-	prefs.Models = append([]modelProfile(nil), prefs.Models...)
-	if r.engine == "" {
-		r.engine = a.selectedAIEngine()
-	}
-	prefs.Engine = r.engine
+	prefs := a.gitAIPreferences()
+	r.engine = prefs.Engine
 	root, scope, prompt, ocr, events := r.root, r.scope, r.prompt, r.ocr, r.events
 	go func() {
 		defer cancel()
@@ -302,7 +306,7 @@ func (a *app) startGitReview(r *gitReviewUI) {
 			}
 		}
 		if e == nil {
-			meta := fmt.Sprintf("审查范围 · %d 个文件", len(snapshot.Files))
+			meta := fmt.Sprintf("审查范围 · %d 个文件 · %s", len(snapshot.Files), aiEngineLabel(prefs.Engine))
 			if len(snapshot.Skipped) > 0 {
 				meta += "\n已跳过：" + strings.Join(snapshot.Skipped, "、")
 			}

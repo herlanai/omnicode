@@ -25,6 +25,7 @@ type aiEvent struct {
 	err                  error
 }
 type aiPanel struct {
+	catalog          *codexCatalog
 	historyCollapsed bool
 	historyRoot      string
 	history          []aiHistoryEntry
@@ -90,6 +91,7 @@ type aiSession struct {
 	dirty                    bool
 	lastSaved                time.Time
 	thoughtOpen              map[int]bool
+	choice                   aiChoice
 	draft, err, root, engine string
 	messages                 []aiMessage
 	events                   chan aiEvent
@@ -153,6 +155,7 @@ func (a *app) resetAI() {
 	a.ai.thoughtOpen = nil
 	a.ai.root = ""
 	a.ai.engine = ""
+	a.ai.choice = aiChoice{}
 	a.ai.err = ""
 }
 func (a *app) drainAI() {
@@ -318,6 +321,7 @@ func (a *app) aiContent(c *ui.Context) {
 				ui.Text(c, p.err).TextColor(c.Theme().Danger).Wrap().MaxLines(5).Tooltip(p.err)
 			}
 			engine := a.selectedAIEngine()
+			a.aiModelControls(c, p, engine)
 			state := forma.PromptInputState{Text: p.draft, Model: engine}
 			if sel := p.selection; sel != nil {
 				state.Attachments = []forma.PromptAttachment{{ID: "selection", Name: sel.File, Description: fmt.Sprintf("第 %d–%d 行", sel.First, sel.Last)}}
@@ -349,8 +353,13 @@ func (a *app) aiContent(c *ui.Context) {
 					}
 					p.dirty = true
 				},
-				OnModelChange: func(model, effort string) { p.engine = model; p.dirty = true },
-				OnSubmit:      func(request forma.PromptSubmission) { p.draft = request.Text; a.sendAI(); state.Text = p.draft },
+				OnModelChange: func(model, effort string) {
+					p.engine = model
+					p.choice = aiChoice{}
+					p.dirty = true
+					p.focusPrompt = true
+				},
+				OnSubmit: func(request forma.PromptSubmission) { p.draft = request.Text; a.sendAI(); state.Text = p.draft },
 				OnStop: func() {
 					p.queue.pause("任务已停止，请手动继续")
 					p.dirty = true
@@ -460,6 +469,11 @@ func findCLI(name string) (string, error) {
 	dirs := []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"}
 	nvm, _ := filepath.Glob(filepath.Join(home, ".nvm/versions/node/*/bin"))
 	dirs = append(dirs, nvm...)
+	if name == "codex" {
+		for _, base := range []string{filepath.Join(home, "Applications"), "/Applications"} {
+			dirs = append(dirs, filepath.Join(base, "Codex.app/Contents/Resources"), filepath.Join(base, "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS"))
+		}
+	}
 	for _, dir := range dirs {
 		if p, e := exec.LookPath(filepath.Join(dir, name)); e == nil {
 			return p, nil
@@ -512,6 +526,8 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 	var name string
 	var args, env, prefix []string
 	switch p.Engine {
+	case codexEngine:
+		return codexCommand(p, prompt, readOnly)
 	case "pi-coding-agent":
 		var runtimeErr error
 		name, prefix, runtimeErr = piRuntime(p.PiPath)
@@ -522,7 +538,7 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 			return nil, nil, fmt.Errorf("请选择默认模型")
 		}
 		m := p.Models[p.DefaultModel]
-		b, err := piModelJSON(m)
+		b, err := piModelConfig(m, p.choice.Effort != "")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -547,6 +563,12 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 			env = append(env, keyEnv+"="+key)
 		}
 		args = []string{"--print", "--mode", "json", "--no-session", "--provider", m.Provider, "--model", m.Model, "omnicode task:\n" + prompt}
+		if p.choice.Effort != "" {
+			if !validEffort(p.choice.Effort) {
+				return nil, nil, fmt.Errorf("无效推理强度")
+			}
+			args = append([]string{"--thinking", p.choice.Effort}, args...)
+		}
 		if len(prefix) > 0 {
 			env = append(env, "PATH="+filepath.Dir(name)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		}
@@ -634,6 +656,10 @@ func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview 
 	if p.engine != "" {
 		prefs.Engine = p.engine
 	}
+	if p.queuedLaunch == nil {
+		prefs.choice = p.choice
+		prefs.applyProfile()
+	}
 	beforeStart := *p
 	p.progress = "正在准备项目…"
 	p.activities = nil
@@ -703,6 +729,13 @@ func runAI(ctx context.Context, command, env []string, root string, events chan<
 	cmd.Stdout = aiOutput{ctx, events}
 	var stream *aiEventStream
 	for _, value := range env {
+		if value == codexStream {
+			stream = &aiEventStream{ctx: ctx, events: events, codex: true}
+			cmd.Stdout = stream
+			cmd.Stdin = strings.NewReader(cmd.Args[len(cmd.Args)-1])
+			cmd.Args[len(cmd.Args)-1] = "-"
+			break
+		}
 		if value == "OMNICODE_PI_EVENT_STREAM=1" || value == "OMNICODE_CODEBUDDY_EVENT_STREAM=1" {
 			stream = &aiEventStream{ctx: ctx, events: events, buddy: value == "OMNICODE_CODEBUDDY_EVENT_STREAM=1"}
 			cmd.Stdout = stream
@@ -710,9 +743,22 @@ func runAI(ctx context.Context, command, env []string, root string, events chan<
 		}
 	}
 	cmd.Stderr = aiOutput{ctx, events}
+
 	cmd.WaitDelay = 2 * time.Second
 	configureAIProcess(cmd)
-	err := cmd.Run()
+	var err error
+	if stream != nil && stream.codex {
+		var diagnostic gitLimitedBuffer
+		cmd.Stderr = &diagnostic
+		err = cmd.Run()
+		if err != nil && stream.failure == nil && len(stream.pending) == 0 && ctx.Err() == nil {
+			if msg := strings.TrimSpace(diagnostic.String()); msg != "" {
+				return fmt.Errorf("Codex：%.500s", msg)
+			}
+		}
+	} else {
+		err = cmd.Run()
+	}
 	if stream != nil {
 		if streamErr := stream.flush(); streamErr != nil {
 			return streamErr

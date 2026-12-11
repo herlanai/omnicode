@@ -17,6 +17,7 @@ type storedAIMessage struct {
 	Text string `json:"text"`
 }
 type storedAIChat struct {
+	Choice      aiChoice          `json:"choice,omitempty"`
 	Context     aiContext         `json:"context,omitempty"`
 	Queue       []aiQueuedRequest `json:"queue,omitempty"`
 	QueuePaused bool              `json:"queuePaused,omitempty"`
@@ -100,7 +101,7 @@ func (a *app) saveAISession(p *aiSession, force bool) bool {
 		}
 		p.chatID = hex.EncodeToString(id[:])
 	}
-	chat := storedAIChat{Selection: p.selection, Context: p.context.Snapshot(), Queue: p.queue.snapshot(), QueuePaused: p.queue.Paused, Draft: p.draft, Engine: p.engine, Error: p.err, Running: p.running}
+	chat := storedAIChat{Choice: p.choice, Selection: p.selection, Context: p.context.Snapshot(), Queue: p.queue.snapshot(), QueuePaused: p.queue.Paused, Draft: p.draft, Engine: p.engine, Error: p.err, Running: p.running}
 	title := p.draft
 	for _, m := range p.messages {
 		chat.Messages = append(chat.Messages, storedAIMessage{m.role, m.text})
@@ -159,6 +160,7 @@ func (p *aiSession) applyStoredChat(root, id string, chat storedAIChat) {
 	p.root = root
 	p.draft = chat.Draft
 	p.engine = chat.Engine
+	p.choice = chat.Choice
 	if p.engine == "Omnicode" {
 		p.engine = builtinEngine
 	}

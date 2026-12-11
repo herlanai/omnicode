@@ -35,6 +35,7 @@ type aiQueuedRequest struct {
 	Created   time.Time     `json:"created"`
 }
 type aiQueueConfig struct {
+	Choice       aiChoice       `json:"choice,omitempty"`
 	Engine       string         `json:"engine"`
 	Access       string         `json:"access"`
 	AutoReview   bool           `json:"autoReview"`
@@ -156,7 +157,10 @@ func captureAIQueuedRequest(p *aiSession, root string, active *document, prefs p
 	if engine == "" {
 		engine = prefs.Engine
 	}
-	config := aiQueueConfig{engine, prefs.AIAccess, prefs.AutoCodeReview, prefs.PiPath, prefs.BuddyPath, prefs.DSHPath, prefs.DefaultModel, append([]modelProfile(nil), prefs.Models...)}
+	prefs.Engine = engine
+	prefs.choice = p.choice
+	prefs.applyProfile()
+	config := aiQueueConfig{p.choice, engine, prefs.AIAccess, prefs.AutoCodeReview, prefs.PiPath, prefs.BuddyPath, prefs.DSHPath, prefs.DefaultModel, append([]modelProfile(nil), prefs.Models...)}
 	const marker = "\nCurrent user request:\n"
 	if p.selection != nil {
 		active = nil
@@ -182,6 +186,7 @@ func (r aiQueuedRequest) preferences(current preferences) preferences {
 		out.AIAccess = current.AIAccess
 	}
 	out.PiPath, out.BuddyPath, out.DSHPath = c.PiPath, c.BuddyPath, c.DSHPath
+	out.choice = c.Choice
 	out.DefaultModel = c.DefaultModel
 	out.Models = append([]modelProfile(nil), c.Models...)
 	for i := range out.Models {
@@ -348,7 +353,7 @@ func (r aiQueuedRequest) validate() error {
 			return errors.New("排队任务选区无效")
 		}
 	}
-	if r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "pi-coding-agent" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
+	if r.Config.Engine != codexEngine && r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "pi-coding-agent" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
 		return errors.New("排队任务引擎无效")
 	}
 	if r.Config.Access != "修改前审批" && r.Config.Access != "完全控制" {

@@ -37,6 +37,8 @@ type preferences struct {
 	TerminalSize   float64
 	AIAccess       string
 	Engine         string
+	CodexPath      string
+	choice         aiChoice
 	PiPath         string
 	BuddyPath      string
 	DSHPath        string
@@ -45,7 +47,7 @@ type preferences struct {
 }
 
 func defaultPreferences() preferences {
-	return preferences{AIAccess: "修改前审批", Theme: "跟随系统", FontSize: 13, EditorFont: "monospace", EditorSize: 13, TerminalSize: 13, Engine: builtinEngine, PiPath: "pi", BuddyPath: "codebuddy", DSHPath: "dsh", Models: []modelProfile{
+	return preferences{AIAccess: "修改前审批", Theme: "跟随系统", FontSize: 13, EditorFont: "monospace", EditorSize: 13, TerminalSize: 13, Engine: builtinEngine, CodexPath: "codex", PiPath: "pi", BuddyPath: "codebuddy", DSHPath: "dsh", Models: []modelProfile{
 		{Name: "deepseek-flash", Provider: "deepseek", Model: "deepseek-flash", BaseURL: "https://api.deepseek.com", API: "openai-completions", KeyEnv: "DEEPSEEK_API_KEY"},
 		{Name: "glm-5.3", Provider: "glm", Model: "glm-5.3", API: "openai-completions", KeyEnv: "GLM_API_KEY"},
 	}}
@@ -62,7 +64,7 @@ func (p preferences) validate() error {
 			return fmt.Errorf("字号范围为 10–32")
 		}
 	}
-	if p.Engine != builtinEngine && p.Engine != "pi-coding-agent" && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
+	if p.Engine != codexEngine && p.Engine != builtinEngine && p.Engine != "pi-coding-agent" && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
 		return fmt.Errorf("无效引擎")
 	}
 	if len(p.Models) == 0 || p.DefaultModel < 0 || p.DefaultModel >= len(p.Models) {
@@ -284,6 +286,9 @@ func (a *app) engineSettings(c *ui.Context) {
 	settingsHeading(c, "sparkles", "AI 引擎", 22)
 	settingsField(c, "默认引擎", func() { forma.Select(c, &p.Engine, aiEngines).FillWidth() })
 	path := &p.PiPath
+	if p.Engine == codexEngine {
+		path = &p.CodexPath
+	}
 	if p.Engine == "CodeBuddy CLI" {
 		path = &p.BuddyPath
 	}
@@ -302,7 +307,11 @@ func (a *app) engineSettings(c *ui.Context) {
 		muted(c, "Pi 已内置，填写模型 API Key 即可使用。")
 	} else {
 		settingsField(c, "CLI 路径", func() { forma.Input(c, path).FillWidth() })
-		muted(c, "引擎需单独安装并配置凭据；新发送的任务使用此处设置。")
+		if p.Engine == codexEngine {
+			muted(c, "使用本机 Codex 登录。模型和推理强度可在对话框中选择。")
+		} else {
+			muted(c, "引擎需单独安装并配置凭据；新发送的任务使用此处设置。")
+		}
 	}
 	ui.Text(c, "模型配置").Bold().Margin(12, 0, 0, 0)
 	for i := range p.Models {
@@ -354,7 +363,8 @@ func (a *app) engineSettings(c *ui.Context) {
 
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-func piModelJSON(m modelProfile) ([]byte, error) {
+func piModelJSON(m modelProfile) ([]byte, error) { return piModelConfig(m, false) }
+func piModelConfig(m modelProfile, reasoning bool) ([]byte, error) {
 	u, err := url.Parse(m.BaseURL)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
 		return nil, fmt.Errorf("请填写有效的 HTTP(S) API 地址")
@@ -373,5 +383,5 @@ func piModelJSON(m modelProfile) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("不支持的 API 协议")
 	}
-	return json.MarshalIndent(map[string]any{"providers": map[string]any{m.Provider: map[string]any{"baseUrl": m.BaseURL, "api": m.API, "apiKey": "$" + m.KeyEnv, "models": []any{map[string]string{"id": m.Model, "name": m.Name}}}}}, "", "  ")
+	return json.MarshalIndent(map[string]any{"providers": map[string]any{m.Provider: map[string]any{"baseUrl": m.BaseURL, "api": m.API, "apiKey": "$" + m.KeyEnv, "models": []any{map[string]any{"id": m.Model, "name": m.Name, "reasoning": reasoning}}}}}, "", "  ")
 }
