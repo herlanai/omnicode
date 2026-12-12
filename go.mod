@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/ebitengine/purego v0.11.1
 	github.com/go-sql-driver/mysql v1.8.1
-	github.com/herlanai/omnigo v0.1.13
+	github.com/herlanai/omnigo v0.1.14
 	github.com/pmezard/go-difflib v1.0.0
 	github.com/xuri/excelize/v2 v2.11.0
 	github.com/yuin/goldmark v1.8.5
