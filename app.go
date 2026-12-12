@@ -598,8 +598,6 @@ func (a *app) tree(c *ui.Context, folder *workspaceFolder, entries []*entry, dep
 		})
 		if a.treeSelection == node.path {
 			row.Background(a.theme.Sidebar.Mix(a.theme.Accent, 0.14))
-		} else if row.Hovered() {
-			row.Background(a.theme.SurfaceHover)
 		}
 		row.Transition(chromeTransition)
 		row.ContextMenu(a.fileMenu(c, node.path, node.dir, false))

@@ -107,8 +107,6 @@ func (a *app) sidebarRecentFiles(c *ui.Context) {
 			row := ui.ButtonBase(c.Key(path)).FillWidth().Height(28).Padding(0, 8).Gap(7).AlignItems(ui.Center).Justify(ui.Start).Radius(6).Label("打开最近编辑文件 " + path).Tooltip(path).OnClick(func() { a.open(path) })
 			if d := a.current(); d != nil && d.path == path {
 				row.Background(c.Theme().SurfaceHover)
-			} else if row.Hovered() {
-				row.Background(c.Theme().SurfaceHover)
 			}
 			row.Children(func() {
 				icon(c, "file", 14)

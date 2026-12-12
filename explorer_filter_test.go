@@ -45,3 +45,36 @@ func TestExplorerFilenameFilter(t *testing.T) {
 		t.Fatal("closing filter did not restore original tree")
 	}
 }
+
+func TestExplorerClickOnlyHighlight(t *testing.T) {
+	root := t.TempDir()
+	put(t, filepath.Join(root, "first.go"), "package first")
+	put(t, filepath.Join(root, "second.go"), "package second")
+	a := newApp(root)
+	v := ui.NewTester(a.view, 1100, 720)
+	defer v.Close()
+	r, ok := v.Find("second.go")
+	if !ok || r.W < 30 {
+		t.Fatal("missing file row", r)
+	}
+	x, y := r.X+r.W-12, r.Y+r.H/2
+	sample := func() [4]uint32 {
+		v.Advance(time.Second)
+		red, green, blue, alpha := v.Image().At(int(x), int(y)).RGBA()
+		return [4]uint32{red, green, blue, alpha}
+	}
+	idle := sample()
+	v.Move(x, y)
+	if sample() != idle {
+		t.Fatal("hover highlighted file before click")
+	}
+	v.ClickAt(x, y)
+	selected := sample()
+	if selected == idle || a.treeSelection != filepath.Join(a.root, "second.go") {
+		t.Fatal("click did not highlight file")
+	}
+	v.Move(0, 0)
+	if sample() != selected {
+		t.Fatal("selection disappeared after leaving row")
+	}
+}

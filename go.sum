@@ -8,8 +8,8 @@ github.com/ebitengine/purego v0.11.1 h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6Xe
 github.com/ebitengine/purego v0.11.1/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
 github.com/go-sql-driver/mysql v1.8.1 h1:LedoTUt/eveggdHS9qUFC1EFSa8bU2+1pZjSRpvNJ1Y=
 github.com/go-sql-driver/mysql v1.8.1/go.mod h1:wEBSXgmK//2ZFJyE+qWnIsVGmvmEKlqwuVSjsCm7DZg=
-github.com/herlanai/omnigo v0.1.14 h1:HdtrXlMlHqq4kp9AoXdU5sUG3CbkkEFiyB698eNUCG0=
-github.com/herlanai/omnigo v0.1.14/go.mod h1:/M56LcGgc7+Qh26BppHTQ/Y3u5g5hoyENVnrC4v6gwU=
+github.com/herlanai/omnigo v0.1.15 h1:RIaRnolnD9FIZ7cLEXmFouP/tsymxeyjMa/IhdDcVts=
+github.com/herlanai/omnigo v0.1.15/go.mod h1:/M56LcGgc7+Qh26BppHTQ/Y3u5g5hoyENVnrC4v6gwU=
 github.com/herlanai/omnix v0.1.5 h1:HvghH7HaPteFPAkomn0WnDVOFPpDu+Y7u+GuNKP17Nk=
 github.com/herlanai/omnix v0.1.5/go.mod h1:/YjWbOHDI359Y4DMMfY0PVaqLwBaJwXH/bMyOrn19/E=
 github.com/jinzhu/inflection v1.0.0 h1:K317FqzuhWc8YvSVlFMCCUb36O/S9MCKRDI7QkRKD/E=

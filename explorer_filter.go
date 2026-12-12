@@ -137,8 +137,6 @@ func (a *app) explorerFilterView(c *ui.Context) bool {
 				row := ui.ButtonBase(c.Key(path)).FillWidth().Padding(5, 8).Radius(6).Label(rel).Tooltip(rel).OnClick(func() { open(path) })
 				if path == a.treeSelection {
 					row.Background(a.theme.Sidebar.Mix(a.theme.Accent, 0.14))
-				} else if row.Hovered() {
-					row.Background(a.theme.SurfaceHover)
 				}
 				row.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
