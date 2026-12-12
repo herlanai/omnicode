@@ -15,6 +15,10 @@ import (
 )
 
 type gitPanel struct {
+	groups                              [2]gitChangeGroup
+	filter                              string
+	revealFile                          bool
+	added, removed                      int
 	advanced                            gitAdvancedState
 	progress                            string
 	filePath                            string
@@ -42,7 +46,7 @@ type gitPanelEvent struct {
 	settings                                            *GitSettings
 	progressOnly                                        bool
 	progress, rawPatch, info, draft, openRoot, external string
-	needsCommit, committed, historyLoaded               bool
+	needsCommit, committed, pushed, historyLoaded       bool
 	history                                             []GitHistory
 	remoteBranches                                      []string
 	refreshPath                                         string
@@ -96,6 +100,7 @@ func (a *app) tickGit(c *ui.Context) {
 				p.advanced.lines = nil
 				p.advanced.patchEditor = nil
 				p.advanced.rawPatch = ev.rawPatch
+				p.added, p.removed = gitPatchCounts(ev.rawPatch)
 			}
 			if ev.historyLoaded {
 				p.advanced.history = ev.history
@@ -146,6 +151,7 @@ func (a *app) tickGit(c *ui.Context) {
 			}
 			if ev.state != nil && (!background || ev.err == nil || p.state.Root == "") {
 				p.state = *ev.state
+				p.pruneGitMarks()
 			}
 			if ev.clearPreview || ev.preview && ev.err != nil {
 				p.diff = nil
@@ -170,6 +176,7 @@ func (a *app) tickGit(c *ui.Context) {
 				}
 			}
 			if ev.mutated && !ev.needsCommit {
+				path, staged := p.filePath, p.staged
 				p.filePath = ""
 				p.diff = nil
 				p.patch = nil
@@ -178,6 +185,13 @@ func (a *app) tickGit(c *ui.Context) {
 				a.refresh()
 				if ev.err == nil && ev.operation == "commit" && !ev.needsCommit {
 					p.message = ""
+					a.notice = "提交成功"
+					if ev.pushed {
+						a.notice = "已提交并推送"
+					}
+				}
+				if ev.err == nil && (ev.operation == "stage" || ev.operation == "unstage" || ev.operation == "partial") {
+					a.resumeGitPreview(path, staged)
 				}
 			}
 			if ev.openRoot != "" && ev.err == nil {
@@ -291,6 +305,15 @@ func (a *app) gitRun(kind, value, extra string) {
 	})
 }
 func (a *app) gitSelect(f repositoryFile, staged bool) {
+	if a.git.busy {
+		return
+	}
+	a.git.selection = ""
+	a.git.diff = nil
+	a.git.patch = nil
+	a.git.revealFile = true
+	a.git.advanced.lines = nil
+	a.git.advanced.patchEditor = nil
 	a.git.staged = staged
 	a.git.filePath = f.Path
 	a.gitTask(false, "", func(ctx context.Context, root string) gitPanelEvent {
@@ -379,7 +402,19 @@ func (a *app) gitSidebar(c *ui.Context) {
 func (a *app) gitChangesPanel(c *ui.Context) {
 	p := &a.git
 	ui.Column(c).Fill().Padding(14).Gap(12).Background(a.theme.Background).Children(func() {
-		forma.Input(c, &p.advanced.fileQuery, forma.InputOptions{Placeholder: "搜索修改文件…"}).FillWidth()
+		ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
+			forma.Input(c.Key("git-filter"), &p.advanced.fileQuery, forma.InputOptions{Placeholder: "搜索文件或路径…"}).Grow(1).MinWidth(0)
+			if p.advanced.fileQuery != "" {
+				iconButton(c, "clear-filter", "close", "清除文件筛选", func() { p.advanced.fileQuery = "" }).Size(22, 22).Padding(4)
+			}
+		})
+		if p.filter != p.advanced.fileQuery {
+			p.filter = p.advanced.fileQuery
+			for i := range p.groups {
+				p.groups[i].marked = nil
+				p.groups[i].collapsed = false
+			}
+		}
 
 		ui.Scroll(c.Key("git-files")).Grow(1).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().Gap(12).Children(func() {
@@ -397,7 +432,7 @@ func (a *app) gitChangesPanel(c *ui.Context) {
 		}
 		ui.Column(c).FillWidth().Background(a.theme.Sidebar).Radius(9).Padding(10).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				muted(c, "提交说明").FontSize(11).Grow(1)
+				muted(c, fmt.Sprintf("提交说明 · 已暂存 %d 项", count)).FontSize(11).Grow(1)
 				iconButton(c, "git-review-changes", "sparkles", "AI 审查代码变更", func() { a.showGitReview(true) }).Size(26, 26).Padding(5).Disabled(p.busy || len(p.state.Files) == 0)
 			})
 			ui.TextAreaBase(c.Key("git-commit-message"), &p.message).FillWidth().Height(90).Placeholder("简要描述本次修改…").FontSize(12).Disabled(p.busy)
@@ -440,69 +475,6 @@ func (a *app) gitBranchBar(c *ui.Context) {
 			label = "提交历史"
 		}
 		muted(c, label).FontSize(11)
-	})
-}
-func (a *app) gitFileGroup(c *ui.Context, staged bool) {
-	p := &a.git
-	var files []repositoryFile
-	for _, f := range p.state.Files {
-		if staged && f.Index != " " && f.Index != "?" || !staged && f.Worktree != " " {
-			files = append(files, f)
-		}
-	}
-	title, operation, symbol := "更改", "stage", "plus"
-	if staged {
-		title, operation, symbol = "已暂存", "unstage", "minus"
-	}
-	ui.Column(c.Key(title)).FillWidth().Gap(3).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			muted(c, fmt.Sprintf("%s  %d", title, len(files))).FontSize(11).Grow(1)
-			iconButton(c, "all-"+operation, symbol, map[bool]string{true: "全部取消暂存", false: "全部暂存"}[staged], func() { a.gitRun(operation, "", "") }).Size(24, 24).Padding(5).Disabled(p.busy || len(files) == 0)
-		})
-		if len(files) == 0 {
-			text := "没有未暂存的修改"
-			if staged {
-				text = "选择文件旁的 + 暂存"
-			}
-			muted(c, text).FontSize(11).Wrap().Padding(10, 6)
-		}
-
-		for _, file := range files {
-			if p.advanced.fileQuery != "" && !strings.Contains(strings.ToLower(file.Path), strings.ToLower(p.advanced.fileQuery)) {
-				continue
-			}
-			f := file
-			status := f.Worktree
-			if staged {
-				status = f.Index
-			}
-			if f.Conflict {
-				status = "!"
-			}
-			selectedBG := ui.Transparent
-			if p.filePath == f.Path && p.staged == staged {
-				selectedBG = a.theme.Sidebar
-			}
-			ui.Row(c.Key(f.Path)).FillWidth().Radius(6).Background(selectedBG).Gap(3).AlignItems(ui.Center).Children(func() {
-				ui.Button(c.Key("select"), "").Grow(1).MinWidth(0).Padding(5).Background(ui.Transparent).Border(0, ui.Transparent).Disabled(p.busy).Tooltip(f.Path).OnClick(func() { a.gitSelect(f, staged) }).ContextMenu(func(m *ui.Menu) {
-					a.gitFileExtras(m, f)
-					if m.Item("打开文件").Chosen() {
-						p.visible = false
-						a.open(filepath.Join(a.root, f.Path))
-					}
-					if !staged && !f.Conflict && f.Index != "?" && m.Item("丢弃未暂存修改…").Chosen() {
-						a.gitAsk("discard", "丢弃修改", f.Path, "", "仅恢复此文件至暂存区版本，此操作不可撤销。")
-					}
-				}).Children(func() {
-					ui.Row(c).FillWidth().Gap(6).Children(func() {
-						icon(c, "file", 13)
-						ui.Text(c, filepath.Base(f.Path)).Grow(1).MinWidth(0).MaxLines(1).FontSize(12)
-						muted(c, status).FontSize(11)
-					})
-				})
-				iconButton(c, "change-"+operation, symbol, map[bool]string{true: "取消暂存", false: "暂存"}[staged], func() { a.gitRun(operation, f.Path, "") }).Size(22, 24).Padding(4).Disabled(p.busy)
-			})
-		}
 	})
 }
 func (a *app) gitContent(c *ui.Context) {
@@ -632,7 +604,10 @@ func (a *app) gitPreviewPane(c *ui.Context) {
 
 		if p.selection != "" {
 			ui.Row(c).FillWidth().Padding(4, 16).AlignItems(ui.Center).Children(func() {
-				muted(c, p.selection).FontSize(11).Grow(1).MaxLines(1)
+				muted(c, p.selection).FontSize(11).Grow(1).MinWidth(0).MaxLines(1).Tooltip(p.selection)
+				if p.filePath != "" && p.tab != "历史" && p.tab != "搜索" {
+					a.gitPreviewTools(c)
+				}
 				if p.filePath != "" && p.advanced.rawPatch != "" {
 					iconButton(c, "git-line-mode", "code", "切换逐行操作", func() { p.advanced.lineMode = !p.advanced.lineMode }).Size(26, 26).Padding(5)
 				}

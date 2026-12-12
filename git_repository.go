@@ -181,13 +181,22 @@ func validRepositoryPath(root, path string) error {
 	return nil
 }
 func repositoryStage(ctx context.Context, root, path string, stage bool) error {
+	var selected map[string]bool
+	if path != "" {
+		selected = map[string]bool{path: true}
+	}
+	return repositoryStagePaths(ctx, root, selected, stage)
+}
+
+// A nil selection means all paths. An empty selection never expands to all.
+func repositoryStagePaths(ctx context.Context, root string, selected map[string]bool, stage bool) error {
 	files, e := repositoryFiles(ctx, root)
 	if e != nil {
 		return e
 	}
 	var paths []string
 	for _, f := range files {
-		if path != "" && path != f.Path {
+		if selected != nil && !selected[f.Path] {
 			continue
 		}
 		if stage && f.Worktree == " " {

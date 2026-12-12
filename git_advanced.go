@@ -436,6 +436,8 @@ func (a *app) gitCommit(confirmed bool, message string) {
 				ev.err = fmt.Errorf("提交成功，但尚未配置远端，请配置后推送")
 			} else if e = g.GitNetwork(root, "push", remote, branch); e != nil {
 				ev.err = fmt.Errorf("提交成功，但推送未完成：%w", e)
+			} else {
+				ev.pushed = true
 			}
 		}
 		return ev

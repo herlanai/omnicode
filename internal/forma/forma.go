@@ -69,8 +69,11 @@ func Input(c *ui.Context, value *string, options ...InputOptions) ui.Element {
 	return e
 }
 func Checkbox(c *ui.Context, value *bool, label string) ui.Element {
+	return CheckboxAction(c, *value, label, func(v bool) { *value = v })
+}
+func CheckboxAction(c *ui.Context, checked bool, label string, change func(bool)) ui.Element {
 	return ui.Native(c, func(id string) *native.Element {
-		return native.Checkbox(id, label, *value, func(v bool) { *value = v; c.MarkChanged(id) })
+		return native.Checkbox(id, label, checked, func(v bool) { change(v); c.MarkChanged(id) })
 	})
 }
 func Select(c *ui.Context, value *string, values []string) ui.Element {
