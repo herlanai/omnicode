@@ -110,7 +110,7 @@ func (a *app) applyFilePrompt() error {
 		if e = f.Close(); e != nil {
 			return e
 		}
-		a.open(dest)
+		a.requestOpen(dest)
 	case "新建文件夹":
 		if err = os.Mkdir(dest, 0755); err != nil {
 			return err

@@ -255,9 +255,9 @@ func (a *app) reloadAITextFor(root string) {
 		if !d.editable() || d.path == "" || d.state.Buffer.Modified() || !inside(root, d.path) {
 			continue
 		}
-		fresh, err := loadDocument(d.path)
-		if err == nil && fresh.diskHash != d.diskHash {
-			fresh.preview = d.preview
+		fresh, err := a.store.reloadIfChanged(d)
+		if err == nil && fresh != d {
+			a.releaseDocument(d)
 			a.docs[i] = fresh
 		}
 	}

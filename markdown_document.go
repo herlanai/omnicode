@@ -199,30 +199,33 @@ func (a *app) openMarkdownLink(c *ui.Context, d *document, dest string) {
 	if u.Host != "" {
 		return
 	}
-	target := d
-	if u.Path != "" {
-		base := filepath.Dir(d.path)
-		if d.path == "" {
-			base = a.root
+	anchor := func(target *document) {
+		if target.markdown() && u.Fragment != "" {
+			target.md.options.Anchor = u.Fragment
+			target.md.options.AnchorVersion++
 		}
-		path := u.Path
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(base, filepath.FromSlash(path))
-		}
-		a.open(path)
-		target = a.current()
-		if target == nil || filepath.Clean(target.path) != filepath.Clean(path) {
-			return
-		}
+	}
+	if u.Path == "" {
+		anchor(d)
+		return
+	}
+
+	base := filepath.Dir(d.path)
+	if d.path == "" {
+		base = a.root
+	}
+	path := u.Path
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, filepath.FromSlash(path))
+	}
+	reading, preview := d.md.reading, d.preview
+	a.openThen(path, func(target *document) {
 		if target.markdown() {
-			target.md.reading = d.md.reading
-			target.preview = d.preview
+			target.md.reading = reading
+			target.preview = preview
 		}
-	}
-	if target.markdown() && u.Fragment != "" {
-		target.md.options.Anchor = u.Fragment
-		target.md.options.AnchorVersion++
-	}
+		anchor(target)
+	})
 }
 func (a *app) insertMarkdown(d *document, kind string) {
 	if a.git.mutating || d.md.reading {

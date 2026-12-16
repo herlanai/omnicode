@@ -104,7 +104,11 @@ func (s Snapshot) LineEnd(line int) int   { return s.document.LineEnd(line) }
 func (s Snapshot) Pos(offset int) Position {
 	offset = max(0, min(offset, len(s.source)))
 	line := s.LineOf(offset)
-	return Position{line, utf8.RuneCountInString(s.source[s.LineStart(line):offset])}
+	start := s.LineStart(line)
+	if offset-start > 4096 {
+		return Position{line, s.document.RuneOffset(offset) - s.document.RuneOffset(start)}
+	}
+	return Position{line, utf8.RuneCountInString(s.source[start:offset])}
 }
 func (b *Buffer) byteOffset(runes int) int { return b.text.Snapshot().FromRune(runes) }
 func (b *Buffer) runeOffset(bytes int) int { return b.text.Snapshot().RuneOffset(bytes) }

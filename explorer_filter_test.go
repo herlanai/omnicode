@@ -35,6 +35,8 @@ func TestExplorerFilenameFilter(t *testing.T) {
 	if err := v.Click("api/Repo.go"); err != nil {
 		t.Fatal(err)
 	}
+	waitForOpens(t, a)
+	v.Frame()
 	if a.current() == nil || a.current().path != filepath.Join(a.root, "api/Repo.go") {
 		t.Fatal("did not open filtered file")
 	}

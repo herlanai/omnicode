@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 
 	"omnicode/internal/ui"
 )
@@ -59,11 +60,13 @@ func (a *app) removeAITab(tab *aiSession) {
 		if item != tab {
 			continue
 		}
-		a.ai.tabs = append(a.ai.tabs[:i:i], a.ai.tabs[i+1:]...)
+		a.ai.tabs = slices.Delete(a.ai.tabs, i, i+1)
+		if a.ai.shownTab == tab {
+			a.ai.shownTab = nil
+		}
 		if len(a.ai.tabs) == 0 {
 			a.ai.visible = false
 			a.ai.aiSession = nil
-			a.ai.shownTab = nil
 			a.ai.serial = 0
 		} else if a.ai.aiSession == tab {
 			a.ai.aiSession = a.ai.tabs[min(i, len(a.ai.tabs)-1)]

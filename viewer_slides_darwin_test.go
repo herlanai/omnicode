@@ -14,7 +14,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("OMNICODE_AI_BACKUP_NATIVE_TEST") == "" && os.Getenv("OMNICODE_PPTX_NATIVE_TEST") == "" && os.Getenv("OMNICODE_WEB_NATIVE_TEST") == "" && os.Getenv("OMNICODE_TERMINAL_NATIVE_TEST") == "" && os.Getenv("OMNICODE_AI_NATIVE_TEST") == "" {
+	if os.Getenv("OMNICODE_ICONS_NATIVE_TEST") == "" && os.Getenv("OMNICODE_LARGE_NATIVE_TEST") == "" && os.Getenv("OMNICODE_BLAME_NATIVE_TEST") == "" && os.Getenv("OMNICODE_AI_BACKUP_NATIVE_TEST") == "" && os.Getenv("OMNICODE_PPTX_NATIVE_TEST") == "" && os.Getenv("OMNICODE_WEB_NATIVE_TEST") == "" && os.Getenv("OMNICODE_TERMINAL_NATIVE_TEST") == "" && os.Getenv("OMNICODE_AI_NATIVE_TEST") == "" {
 		os.Exit(m.Run())
 	}
 	done := make(chan int, 1)

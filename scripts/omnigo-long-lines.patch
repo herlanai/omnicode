@@ -1,0 +1,107 @@
+diff --git a/omniui/baseui/code_editor_layout.go b/omniui/baseui/code_editor_layout.go
+index 561844c..3f699a1 100644
+--- a/omniui/baseui/code_editor_layout.go
++++ b/omniui/baseui/code_editor_layout.go
+@@ -13,6 +13,7 @@ import (
+ 	"golang.org/x/image/font"
+ 	"golang.org/x/image/font/opentype"
+ 	"golang.org/x/image/font/sfnt"
++	"golang.org/x/image/math/fixed"
+ )
+ 
+ func codeExpanded(text string, column int) string {
+@@ -35,6 +36,32 @@ func codeExpanded(text string, column int) string {
+ 	}
+ 	return out.String()
+ }
++
++// codeAdvance retains fractional widths and kerning across syntax runs.
++// Measuring each prefix independently makes minified source quadratic.
++type codeAdvance struct {
++	face     font.Face
++	width    fixed.Int26_6
++	previous rune
++	column   int
++}
++
++func (a *codeAdvance) add(r rune) {
++	if r == '\t' {
++		for n := 4 - a.column%4; n > 0; n-- {
++			a.add(' ')
++		}
++		return
++	}
++	if a.column != 0 {
++		a.width += a.face.Kern(a.previous, r)
++	}
++	delta, _ := a.face.GlyphAdvance(r)
++	a.width += delta
++	a.column++
++	a.previous = r
++}
++
+ func codeTextWidth(metrics *Surface, text string) float64 {
+ 	return metrics.textWidth(codeExpanded(text, 0))
+ }
+@@ -330,11 +357,12 @@ func (s *Surface) drawConfiguredCode(p *Painter, item entry) {
+ 		}
+ 		x := r.X + inset
+ 		if markedStart < 0 && visual.Line < len(e.codeRows) {
+-			physical := visual.Start
+-			for physical > 0 && source[physical-1] != '\n' {
+-				physical--
+-			}
++			physical := physicalStart
++			advance := codeAdvance{face: metrics.face}
+ 			for _, run := range e.codeRows[visual.Line] {
++				if physical >= visual.End || x > p.clip.X+p.clip.W+e.fontSize {
++					break
++				}
+ 				end := physical + len(run.text)
+ 				lo, hi := max(physical, visual.Start), min(end, visual.End)
+ 				if hi > lo {
+@@ -345,8 +373,23 @@ func (s *Surface) drawConfiguredCode(p *Painter, item entry) {
+ 							fg = custom
+ 						}
+ 					}
+-					p.Text(x, baseline, codeExpanded(source[lo:hi], utf8.RuneCountInString(codeExpanded(source[visual.Start:lo], 0))), fg)
+-					x = r.X + inset + codeTextWidth(metrics, source[visual.Start:hi])
++					// Bound glyph rendering even for a single multi-megabyte string.
++					for lo < hi && x <= p.clip.X+p.clip.W+e.fontSize {
++						stop := min(lo+256, hi)
++						for stop < hi && !utf8.RuneStart(source[stop]) {
++							stop++
++						}
++						col := advance.column
++						for _, r := range source[lo:stop] {
++							advance.add(r)
++						}
++						next := r.X + inset + float64(advance.width.Ceil())
++						if next >= p.clip.X-e.fontSize {
++							p.Text(x, baseline, codeExpanded(source[lo:stop], col), fg)
++						}
++						x = next
++						lo = stop
++					}
+ 				}
+ 				physical = end
+ 			}
+diff --git a/omniui/baseui/code_editor_pointer.go b/omniui/baseui/code_editor_pointer.go
+index 8c77276..8ff1369 100644
+--- a/omniui/baseui/code_editor_pointer.go
++++ b/omniui/baseui/code_editor_pointer.go
+@@ -10,10 +10,12 @@ func (s *Surface) codePoint(item entry, x, y float64) int {
+ 	row := max(0, min(len(rows)-1, int((y-item.bounds.Y-codeTextTop(e))/codeLineHeight(e, metrics))))
+ 	start, end := rows[row].Start, rows[row].End
+ 	local := x - item.bounds.X - inputTextInset(e)
++	advance := codeAdvance{face: metrics.face}
+ 	left := 0.0
+ 	for at := start; at < end; {
+-		_, n := utf8.DecodeRuneInString(source[at:])
+-		right := codeTextWidth(metrics, source[start:at+n])
++		r, n := utf8.DecodeRuneInString(source[at:])
++		advance.add(r)
++		right := float64(advance.width.Ceil())
+ 		if local < (left+right)/2 {
+ 			return e.buffer.Snapshot().RuneOffset(at)
+ 		}

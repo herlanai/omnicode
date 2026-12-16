@@ -508,36 +508,27 @@ func (a *app) applyIntelligence(e intelligenceEvent) {
 }
 
 func (a *app) openLanguageLocation(path string, r lspRange, snapshots []languageSnapshot) {
-	// Document paths are canonical, while servers can return a symlinked URI.
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
-	}
-	for i, open := range a.docs {
-		if open.path == path {
-			for _, snapshot := range snapshots {
-				if snapshot.path == path && (snapshot.doc != open || snapshot.version != open.state.Buffer.Version()) {
-					a.notice = "目标文件已更新，请重新跳转"
-					return
-				}
-			}
-			a.active = i
-			break
+	a.openThen(path, func(target *document) {
+		if target.state == nil {
+			return
 		}
-	}
-	if a.current() == nil || a.current().path != path {
-		a.open(path)
-	}
-	target := a.current()
-	if target == nil || target.path != path {
-		return
-	}
-	if target.state == nil {
-		return
-	}
-	text := target.state.Buffer.String()
-	target.state.Select(lspOffset(text, r.Start), lspOffset(text, r.End))
-	target.state.ScrollTo(r.Start.Line)
-	a.quick = false
-	a.git.visible = false
-	a.focusEditor = true
+		for _, snapshot := range snapshots {
+			if snapshot.path == target.path && (snapshot.doc != target || snapshot.version != target.state.Buffer.Version()) {
+				a.notice = "目标文件已更新，请重新跳转"
+				return
+			}
+		}
+		snapshot := target.state.Buffer.Snapshot()
+		offset := func(p lspPosition) int {
+			if p.Line < 0 || p.Line >= snapshot.LineCount() {
+				return snapshot.Len()
+			}
+			return snapshot.LineStart(p.Line) + lspOffset(snapshot.Line(p.Line), lspPosition{Character: p.Character})
+		}
+		target.state.Select(offset(r.Start), offset(r.End))
+		target.state.ScrollTo(r.Start.Line)
+		a.quick = false
+		a.git.visible = false
+		a.focusEditor = true
+	})
 }

@@ -1,17 +1,13 @@
 package main
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"omnicode/internal/editor"
 )
@@ -21,6 +17,7 @@ const maxFileSize = 8 << 20
 var errConflict = errors.New("文件已被其他程序修改，请重新打开或另存为")
 
 type document struct {
+	blame       *documentBlame
 	vim         vimEditor
 	http        *httpPanel
 	sheet       *spreadsheetView
@@ -47,63 +44,21 @@ func newDocument(name, text string) *document {
 	}
 	return &document{kind: kind, name: name, state: &editor.State{Buffer: b, LineHeight: 1.65, Label: name}}
 }
-func readText(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("只能打开普通文本文件")
-	}
-	if info.Size() > maxFileSize {
-		return nil, errors.New("文件超过 8 MiB，暂不支持打开")
-	}
-	data, err := readTextBytes(f, info.Size())
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > maxFileSize || bytes.ContainsRune(data, 0) || !utf8.Valid(data) {
-		return nil, errors.New("不支持的文件：请使用 UTF-8 文本")
-	}
-	return data, nil
-}
-
-// A regular file already supplies its expected size. Reserve that space once
-// instead of repeatedly growing and copying a multi-megabyte editor document.
-// Read one extra byte and retain the bound if the file grows after Stat.
-func readTextBytes(r io.Reader, size int64) ([]byte, error) {
-	if size < 0 || size > maxFileSize {
-		return nil, errors.New("文件超过读取限制")
-	}
-	data := make([]byte, int(size)+1)
-	n, err := io.ReadFull(r, data)
-	data = data[:n]
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return data, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	tail, err := io.ReadAll(io.LimitReader(r, int64(maxFileSize+1-n)))
-	if err != nil {
-		return nil, err
-	}
-	return append(data, tail...), nil
-}
-func loadDocument(path string) (*document, error) {
+func documentPath(path string) (string, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	path, err = filepath.EvalSymlinks(path)
+	return filepath.EvalSymlinks(path)
+}
+func (store documentStore) loadDocument(path string) (*document, error) {
+	path, err := documentPath(path)
 	if err != nil {
 		return nil, err
 	}
+	return store.loadResolvedDocument(path)
+}
+func (store documentStore) loadResolvedDocument(path string) (*document, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".xls", ".xlsb", ".ppt":
 		return nil, errors.New("暂不支持旧版 Office 格式，请转换为 XLSX 或 PPTX 后打开")
@@ -117,18 +72,37 @@ func loadDocument(path string) (*document, error) {
 	if kind := kindFor(path); kind == imageFile || kind == pdfFile {
 		return loadMedia(path, kind)
 	}
-	data, err := readText(path)
+	data, err := store.files.readText(path)
 	if err != nil {
 		return nil, err
 	}
-	d := newDocument(filepath.Base(path), string(data))
+	d := newDocument(filepath.Base(path), data)
 	d.path = path
-	d.diskHash = sha256.Sum256(data)
+	d.diskHash = store.files.hashText(data)
 	return d, nil
 }
 
+// AI and Git operations often leave most open tabs unchanged. Preserve their
+// existing buffers, undo histories and syntax caches.
+func (store documentStore) reloadIfChanged(d *document) (*document, error) {
+	info, err := os.Stat(d.path)
+	if err != nil || info.Size() > maxFileSize || !info.Mode().IsRegular() {
+		return d, err
+	}
+	sum, err := store.files.digest(d.path)
+	if err != nil || sum == d.diskHash {
+		return d, err
+	}
+	fresh, err := store.loadDocument(d.path)
+	if err != nil {
+		return d, err
+	}
+	fresh.preview = d.preview
+	return fresh, nil
+}
+
 // Save beside the destination, then atomically replace it. Refuse external changes.
-func (d *document) save(path string) error {
+func (store documentStore) save(d *document, path string) error {
 	if !d.editable() {
 		return errors.New("图片和 PDF 为只读视图")
 	}
@@ -151,11 +125,11 @@ func (d *document) save(path string) error {
 		return e
 	}
 	if path == d.path {
-		data, e := os.ReadFile(path)
+		sum, e := store.files.digest(path)
 		if e != nil {
 			return e
 		}
-		if sha256.Sum256(data) != d.diskHash {
+		if sum != d.diskHash {
 			return errConflict
 		}
 	}
@@ -187,7 +161,7 @@ func (d *document) save(path string) error {
 	}
 	d.path = path
 	d.name = filepath.Base(path)
-	d.diskHash = sha256.Sum256([]byte(text))
+	d.diskHash = store.files.hashText(text)
 	d.state.Buffer.MarkSaved()
 	d.autoDue = time.Time{}
 	d.autoFailed = false

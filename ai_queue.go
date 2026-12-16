@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -115,7 +116,7 @@ func (q *aiTaskQueue) remove(id string) bool {
 	if i < 0 {
 		return false
 	}
-	q.Items = append(q.Items[:i], q.Items[i+1:]...)
+	q.Items = slices.Delete(q.Items, i, i+1)
 	if q.EditingID == id {
 		q.EditingID, q.EditDraft = "", ""
 	}

@@ -53,6 +53,7 @@ func TestReopenWorkspace(t *testing.T) {
 	if err = next.restoreWorkspace(); err != nil {
 		t.Fatal(err)
 	}
+	waitForOpens(t, next)
 	if len(next.folders) != 2 || next.root != a.root || len(next.docs) != 2 || next.docs[0].path != a.docs[0].path || next.docs[1].name != "two.go" || next.current() != next.docs[0] {
 		t.Fatalf("restored folders %v, root %q, tabs %v, active %d", next.folders, next.root, next.docs, next.active)
 	}

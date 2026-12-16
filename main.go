@@ -26,7 +26,7 @@ func openWithApp(a *app, path string) {
 		pendingOpens = append(pendingOpens, path)
 		return
 	}
-	a.open(path)
+	a.requestOpen(path)
 	a.win.Show()
 	a.win.Focus()
 	a.win.Invalidate()
@@ -54,16 +54,16 @@ func main() {
 		root = filepath.Dir(files[0])
 	}
 	a := newApp(root)
-	for _, p := range files {
-		a.open(p)
-	}
 	// macOS delivers files opened from Finder, the Dock, or "Open With"
 	// through OpenFile events instead of the command line.
 	desktop.App.OnOpenFile(func(path string) { openWithApp(a, path) })
-	if d := a.current(); d != nil && d.markdown() {
-		d.preview = *preview
-	}
 	if *screenshot != "" {
+		for _, p := range files {
+			a.open(p)
+		}
+		if d := a.current(); d != nil && d.markdown() {
+			d.preview = *preview
+		}
 		t := ui.NewTester(a.view, 1440, 900)
 		f, err := os.Create(*screenshot)
 		if err != nil {
@@ -118,8 +118,15 @@ func main() {
 		}
 		a.win = desktop.NewWindow(desktop.WindowOptions{Title: "omnicode", TitleBarStyle: desktop.TitleBarHiddenInset, TrafficLightPosition: &desktop.Point{X: 12, Y: 11}, TitleBarHeight: 40, Width: 1440, Height: 900, MinWidth: 800, MinHeight: 520, BackgroundColor: "#f7f7f6", Content: ui.View(a.view)})
 		a.updateRecentDock()
+		for i, p := range files {
+			if *preview && i == len(files)-1 {
+				a.openThen(p, func(d *document) { d.preview = d.markdown() })
+			} else {
+				a.requestOpen(p)
+			}
+		}
 		for _, p := range pendingOpens {
-			a.open(p)
+			a.requestOpen(p)
 		}
 		pendingOpens = nil
 		a.win.Invalidate()

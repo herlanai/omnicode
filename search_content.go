@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"omnicode/internal/ui"
 )
@@ -27,7 +28,7 @@ type contentSearch struct {
 	results       chan contentResult
 }
 
-func searchContents(ctx context.Context, root, query string, open map[string]string) contentResult {
+func (fs fileIO) searchContents(ctx context.Context, root, query string, open map[string]string) contentResult {
 	result := contentResult{}
 	if query == "" {
 		return result
@@ -43,11 +44,11 @@ func searchContents(ctx context.Context, root, query string, open map[string]str
 		}
 		text, ok := open[filepath.Join(root, path)]
 		if !ok {
-			data, err := readText(filepath.Join(root, path))
+			data, err := fs.readText(filepath.Join(root, path))
 			if err != nil {
 				continue
 			}
-			text = string(data)
+			text = data
 		}
 		total += len(text)
 		if total > 128<<20 {
@@ -55,7 +56,9 @@ func searchContents(ctx context.Context, root, query string, open map[string]str
 			return result
 		}
 		offset := 0
-		for line, part := range strings.Split(text, "\n") {
+		line := 0
+		for part := range strings.SplitSeq(text, "\n") {
+			line++
 			select {
 			case <-ctx.Done():
 				result.Limited = true
@@ -67,24 +70,37 @@ func searchContents(ctx context.Context, root, query string, open map[string]str
 					result.Limited = true
 					return result
 				}
-				left := []rune(part[:match[0]])
-				right := []rune(part[match[0]:])
-				snippet := ""
-				if len(left) > 45 {
-					snippet = "…"
-					left = left[len(left)-45:]
-				}
-				if len(right) > 130 {
-					right = append(right[:130], '…')
-				}
-				snippet += string(left) + string(right)
-				result.Hits = append(result.Hits, contentHit{Path: path, Snippet: strings.TrimSpace(snippet), Match: part[match[0]:match[1]], Line: line + 1, Start: offset + match[0], End: offset + match[1]})
+				snippet := searchSnippet(part, match[0])
+				result.Hits = append(result.Hits, contentHit{Path: path, Snippet: strings.TrimSpace(snippet), Match: strings.Clone(part[match[0]:match[1]]), Line: line, Start: offset + match[0], End: offset + match[1]})
 			}
 			offset += len(part) + 1
 		}
 	}
 	return result
 }
+
+// Decode only the displayed context. A hit can be on a multi-MiB line.
+func searchSnippet(line string, at int) string {
+	start, end := at, at
+	for i := 0; i < 45 && start > 0; i++ {
+		_, n := utf8.DecodeLastRuneInString(line[:start])
+		start -= n
+	}
+	for i := 0; i < 130 && end < len(line); i++ {
+		_, n := utf8.DecodeRuneInString(line[end:])
+		end += n
+	}
+	var b strings.Builder
+	if start > 0 {
+		b.WriteString("…")
+	}
+	b.WriteString(line[start:end])
+	if end < len(line) {
+		b.WriteString("…")
+	}
+	return b.String()
+}
+
 func (a *app) updateContentSearch(c *ui.Context) {
 	s := &a.contentSearch
 	if s.query != a.query || s.root != a.root {
@@ -104,6 +120,7 @@ func (a *app) updateContentSearch(c *ui.Context) {
 					open[d.path] = d.state.Buffer.String()
 				}
 			}
+			files := a.store.files
 			go func() {
 				defer cancel()
 				timer := time.NewTimer(180 * time.Millisecond)
@@ -113,7 +130,7 @@ func (a *app) updateContentSearch(c *ui.Context) {
 				case <-ctx.Done():
 					return
 				}
-				results <- searchContents(ctx, root, query, open)
+				results <- files.searchContents(ctx, root, query, open)
 			}()
 		}
 	}
@@ -129,23 +146,23 @@ func (a *app) updateContentSearch(c *ui.Context) {
 	}
 }
 func (a *app) openContentHit(hit contentHit) {
-	a.open(filepath.Join(a.root, hit.Path))
-	d := a.current()
-	if d == nil || !d.editable() || d.path != filepath.Join(a.root, hit.Path) {
-		return
-	}
-	text := d.state.Buffer.String()
-	start, end := hit.Start, hit.End
-	if start < 0 || end > len(text) || text[start:end] != hit.Match {
-		start = strings.Index(text, hit.Match)
-		if start < 0 {
-			a.notice = "文件内容已更新，请重新搜索"
+	a.openThen(filepath.Join(a.root, hit.Path), func(d *document) {
+		if !d.editable() {
 			return
 		}
-		end = start + len(hit.Match)
-	}
-	d.state.Select(start, end)
-	d.state.ScrollTo(strings.Count(text[:start], "\n"))
-	a.focusEditor = true
+		text := d.state.Buffer.String()
+		start, end := hit.Start, hit.End
+		if start < 0 || end > len(text) || text[start:end] != hit.Match {
+			start = strings.Index(text, hit.Match)
+			if start < 0 {
+				a.notice = "文件内容已更新，请重新搜索"
+				return
+			}
+			end = start + len(hit.Match)
+		}
+		d.state.Select(start, end)
+		d.state.ScrollTo(d.state.Buffer.Snapshot().LineOf(start))
+		a.focusEditor = true
+	})
 }
 func contentHitLabel(hit contentHit) string { return fmt.Sprintf("%s:%d", hit.Path, hit.Line) }

@@ -49,6 +49,7 @@ func TestReferenceLocationsLeftAligned(t *testing.T) {
 			if err := v.Click(label); err != nil {
 				t.Fatal(err)
 			}
+			waitForOpens(t, a)
 			if a.current().path != lspPath(loc.URI) || a.current().state.SelectedText() != "name" {
 				t.Fatal("reference jump failed", label)
 			}
@@ -125,6 +126,7 @@ func TestMethodReferencesFromContextMenu(t *testing.T) {
 	if err := results.Click("other.go:4:31"); err != nil {
 		t.Fatal(err, refs.locations)
 	}
+	waitForOpens(t, a)
 	if a.current().path != other || a.current().state.SelectedText() != "Work" {
 		t.Fatal("reference jump failed")
 	}

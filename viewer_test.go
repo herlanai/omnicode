@@ -35,6 +35,7 @@ func samplePDF() string {
 	return b.String()
 }
 func TestImageViewerAndReadOnly(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	root := t.TempDir()
 	path := filepath.Join(root, "test.png")
 	f, e := os.Create(path)
@@ -47,14 +48,14 @@ func TestImageViewerAndReadOnly(t *testing.T) {
 		t.Fatal(e)
 	}
 	f.Close()
-	d, e := loadDocument(path)
+	d, e := store.loadDocument(path)
 	if e != nil {
 		t.Fatal(e)
 	}
 	if d.kind != imageFile || d.editable() || d.media.width != 20 {
 		t.Fatal("incorrect image routing")
 	}
-	if e = d.save(path); e == nil {
+	if e = store.save(d, path); e == nil {
 		t.Fatal("binary save allowed")
 	}
 	a := newApp(root)
@@ -69,11 +70,11 @@ func TestImageViewerAndReadOnly(t *testing.T) {
 	tester.SetSize(800, 520)
 	svg := filepath.Join(root, "vector.svg")
 	put(t, svg, `<svg width="40" height="20" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="20" fill="red"/></svg>`)
-	if _, e = loadDocument(svg); e != nil {
+	if _, e = store.loadDocument(svg); e != nil {
 		t.Fatal(e)
 	}
 	put(t, path, "not an image")
-	if _, e = loadDocument(path); e == nil {
+	if _, e = store.loadDocument(path); e == nil {
 		t.Fatal("accepted corrupt image")
 	}
 }

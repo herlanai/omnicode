@@ -83,7 +83,7 @@ func (a *app) openHTTP() {
 		}
 		a.refresh()
 	}
-	a.open(path)
+	a.requestOpen(path)
 }
 
 func (p *httpPanel) send(d *document, start, end int) {

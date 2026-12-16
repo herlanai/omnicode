@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"omnicode/internal/forma"
@@ -121,7 +122,7 @@ func (p *terminalPanel) closePane(tab *shellTab, s *shellPane) {
 	for i, pane := range tab.panes {
 		if pane == s {
 			_ = s.session.Close()
-			tab.panes = append(tab.panes[:i], tab.panes[i+1:]...)
+			tab.panes = slices.Delete(tab.panes, i, i+1)
 			if p.active == tab {
 				tab.selected = tab.panes[0]
 				p.focus = tab.selected
@@ -139,7 +140,7 @@ func (p *terminalPanel) closeTab(tab *shellTab) {
 		for _, pane := range tab.panes {
 			_ = pane.session.Close()
 		}
-		p.tabs = append(p.tabs[:i:i], p.tabs[i+1:]...)
+		p.tabs = slices.Delete(p.tabs, i, i+1)
 		if p.active == tab {
 			if len(p.tabs) == 0 {
 				p.active = nil

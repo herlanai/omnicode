@@ -1,25 +1,26 @@
 package main
 
 import (
-	"crypto/sha256"
 	"os"
+	"strings"
 	"time"
 
-	"omnicode/internal/editor"
 	"omnicode/internal/ui"
 )
 
 const documentRefreshInterval = 500 * time.Millisecond
 
 type documentRead struct {
-	doc     *document
-	path    string
-	hash    [32]byte
-	version uint64
-	data    []byte
+	doc      *document
+	path     string
+	hash     [32]byte
+	version  uint64
+	data     string
+	nextHash [32]byte
 }
 
 type documentRefresh struct {
+	files   fileIO
 	next    time.Time
 	pending <-chan []documentRead
 }
@@ -27,14 +28,20 @@ type documentRefresh struct {
 // Only immutable snapshots cross the worker boundary; editor state stays on
 // the UI thread. Hash the contents so atomic replacements and same-size writes
 // with preserved timestamps are detected too.
-func readDocumentUpdates(reads []documentRead) []documentRead {
+func (fs fileIO) readDocumentUpdates(reads []documentRead) []documentRead {
 	var updates []documentRead
 	for _, r := range reads {
 		before, err := os.Stat(r.path)
-		if err != nil {
+		if err != nil || !before.Mode().IsRegular() || before.Size() > maxFileSize {
 			continue
 		}
-		data, err := readText(r.path)
+		// Stream unchanged files through a bounded scratch buffer. Only materialize
+		// a new document after detecting a change, and verify both reads agree.
+		sum, err := fs.digest(r.path)
+		if err != nil || sum == r.hash {
+			continue
+		}
+		data, err := fs.readText(r.path)
 		if err != nil {
 			continue
 		}
@@ -42,7 +49,8 @@ func readDocumentUpdates(reads []documentRead) []documentRead {
 		if err != nil || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
 			continue // Retry a file that was being written on the next poll.
 		}
-		if sha256.Sum256(data) != r.hash {
+		if fs.hashText(data) == sum {
+			r.nextHash = sum
 			r.data = data
 			updates = append(updates, r)
 		}
@@ -64,13 +72,16 @@ func (a *app) applyDocumentUpdates(updates []documentRead) {
 				continue
 			}
 			selections, scroll := d.state.Selections(), d.state.ScrollY()
-			fresh := editor.NewBuffer(string(r.data))
-			d.state.Buffer.Set(fresh.String())
-			d.state.Buffer.SetLineEnding(fresh.LineEnding())
+			ending := "\n"
+			if strings.Contains(r.data, "\r\n") {
+				ending = "\r\n"
+			}
+			d.state.Buffer.Set(r.data)
+			d.state.Buffer.SetLineEnding(ending)
 			d.state.Buffer.MarkSaved()
 			d.state.SetSelections(selections...)
 			d.state.SetScrollY(scroll)
-			d.diskHash = sha256.Sum256(r.data)
+			d.diskHash = r.nextHash
 			d.autoDue = time.Time{}
 			d.autoFailed = false
 			d.saveError = ""
@@ -92,6 +103,12 @@ func (a *app) tickDocuments(c *ui.Context) {
 			return
 		}
 	}
+	if a.git.mutating || c.Now().Before(p.next) {
+		if len(a.docs) > 0 {
+			c.After(documentRefreshInterval)
+		}
+		return
+	}
 	var reads []documentRead
 	for _, d := range a.docs {
 		if d.editable() && d.path != "" {
@@ -102,11 +119,9 @@ func (a *app) tickDocuments(c *ui.Context) {
 		return
 	}
 	c.After(documentRefreshInterval)
-	if a.git.mutating || c.Now().Before(p.next) {
-		return
-	}
 	result := make(chan []documentRead, 1)
 	p.pending = result
 	p.next = c.Now().Add(documentRefreshInterval)
-	go func() { result <- readDocumentUpdates(reads) }()
+	files := p.files
+	go func() { result <- files.readDocumentUpdates(reads) }()
 }

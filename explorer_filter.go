@@ -117,7 +117,7 @@ func (a *app) explorerFilterView(c *ui.Context) bool {
 	open := func(path string) {
 		if a.activateForPath(path) {
 			a.treeSelection = path
-			a.open(path)
+			a.requestOpen(path)
 		}
 	}
 	if input.Submitted() {
@@ -140,7 +140,7 @@ func (a *app) explorerFilterView(c *ui.Context) bool {
 				}
 				row.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-						icon(c, "file", 14)
+						fileIcon(c, path)
 						ui.Column(c).MinWidth(0).Grow(1).Children(func() {
 							ui.Text(c, filepath.Base(rel)).MaxLines(1)
 							if dir := filepath.Dir(rel); dir != "." {

@@ -104,12 +104,12 @@ func (a *app) sidebarRecentFiles(c *ui.Context) {
 					relative = filepath.Base(folder.path) + "/" + relative
 				}
 			}
-			row := ui.ButtonBase(c.Key(path)).FillWidth().Height(28).Padding(0, 8).Gap(7).AlignItems(ui.Center).Justify(ui.Start).Radius(6).Label("打开最近编辑文件 " + path).Tooltip(path).OnClick(func() { a.open(path) })
+			row := ui.ButtonBase(c.Key(path)).FillWidth().Height(28).Padding(0, 8).Gap(7).AlignItems(ui.Center).Justify(ui.Start).Radius(6).Label("打开最近编辑文件 " + path).Tooltip(path).OnClick(func() { a.requestOpen(path) })
 			if d := a.current(); d != nil && d.path == path {
 				row.Background(c.Theme().SurfaceHover)
 			}
 			row.Children(func() {
-				icon(c, "file", 14)
+				fileIcon(c, path)
 				ui.Text(c, label).FontSize(12).MaxLines(1).MinWidth(0)
 				if dir := filepath.Dir(relative); dir != "." {
 					muted(c, dir).FontSize(10).MaxLines(1).MinWidth(0)

@@ -28,6 +28,7 @@ func officeScreenshot(t *testing.T, name string, tester *ui.Tester) {
 	}
 }
 func TestSpreadsheetReadEditAndConflict(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	root := t.TempDir()
 	path := filepath.Join(root, "Budget.xlsx")
 	f := excelize.NewFile()
@@ -42,7 +43,7 @@ func TestSpreadsheetReadEditAndConflict(t *testing.T) {
 		t.Fatal(e)
 	}
 	f.Close()
-	d, e := loadDocument(path)
+	d, e := store.loadDocument(path)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -105,7 +106,7 @@ func TestSpreadsheetReadEditAndConflict(t *testing.T) {
 	}
 	csvPath := filepath.Join(root, "data.csv")
 	put(t, csvPath, "Name,Notes\nAlice,\"line one\nline two\"\n")
-	csvDoc, e := loadDocument(csvPath)
+	csvDoc, e := store.loadDocument(csvPath)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -146,10 +147,11 @@ func makePPTX(t *testing.T, path string) {
 	}
 }
 func TestPresentationOrderingNotesAndUI(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	root := t.TempDir()
 	path := filepath.Join(root, "Plan.pptx")
 	makePPTX(t, path)
-	d, e := loadDocument(path)
+	d, e := store.loadDocument(path)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -170,7 +172,7 @@ func TestPresentationOrderingNotesAndUI(t *testing.T) {
 		t.Fatal("navigation failed")
 	}
 	put(t, path, "bad zip")
-	if _, e = loadDocument(path); e == nil {
+	if _, e = store.loadDocument(path); e == nil {
 		t.Fatal("accepted corrupt PPTX")
 	}
 }

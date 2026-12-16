@@ -179,7 +179,7 @@ func (a *app) restoreAIBackup() error {
 	a.refresh()
 	for i, d := range a.docs {
 		if d.path == v.path {
-			fresh, err := loadDocument(v.path)
+			fresh, err := a.store.loadDocument(v.path)
 			if err != nil {
 				return fmt.Errorf("文件已恢复，重新载入失败：%w", err)
 			}

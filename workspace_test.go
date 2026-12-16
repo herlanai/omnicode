@@ -18,14 +18,15 @@ func put(t *testing.T, path, text string) {
 	}
 }
 func TestSaveConflictAndLineEndings(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	path := filepath.Join(t.TempDir(), "hello.go")
 	put(t, path, "package main\r\n")
-	d, e := loadDocument(path)
+	d, e := store.loadDocument(path)
 	if e != nil {
 		t.Fatal(e)
 	}
 	d.state.Buffer.Set("package main\n// 中文\n")
-	if e = d.save(path); e != nil {
+	if e = store.save(d, path); e != nil {
 		t.Fatal(e)
 	}
 	data, _ := os.ReadFile(path)
@@ -41,7 +42,7 @@ func TestSaveConflictAndLineEndings(t *testing.T) {
 	}
 	put(t, path, "external change\n")
 	d.state.Buffer.Set("my change\n")
-	if e = d.save(path); !errors.Is(e, errConflict) {
+	if e = store.save(d, path); !errors.Is(e, errConflict) {
 		t.Fatalf("expected conflict, got %v", e)
 	}
 	data, _ = os.ReadFile(path)
@@ -53,19 +54,21 @@ func TestSaveConflictAndLineEndings(t *testing.T) {
 	}
 }
 func TestRejectNonTextAndLargeFiles(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	root := t.TempDir()
 	for name, text := range map[string]string{"binary": "a\x00b", "invalid": "\xff", "large": strings.Repeat("x", maxFileSize+1)} {
 		p := filepath.Join(root, name)
 		put(t, p, text)
-		if _, e := loadDocument(p); e == nil {
+		if _, e := store.loadDocument(p); e == nil {
 			t.Fatalf("accepted %s", name)
 		}
 	}
-	if _, e := loadDocument(root); e == nil {
+	if _, e := store.loadDocument(root); e == nil {
 		t.Fatal("accepted directory")
 	}
 }
 func TestSymlinkSaveAndIndex(t *testing.T) {
+	store := newDocumentStore(newFileIO())
 	root := t.TempDir()
 	p := filepath.Join(root, "a.go")
 	put(t, p, "package main\n")
@@ -73,12 +76,12 @@ func TestSymlinkSaveAndIndex(t *testing.T) {
 	if e := os.Symlink(p, link); e != nil {
 		t.Skip(e)
 	}
-	d, e := loadDocument(link)
+	d, e := store.loadDocument(link)
 	if e != nil {
 		t.Fatal(e)
 	}
 	d.state.Buffer.Set("package example\n")
-	if e = d.save(link); e != nil {
+	if e = store.save(d, link); e != nil {
 		t.Fatal(e)
 	}
 	info, _ := os.Lstat(link)

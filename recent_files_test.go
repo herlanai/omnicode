@@ -66,6 +66,8 @@ func TestRecentEditedFileSaveAndOpen(t *testing.T) {
 	if err := view.Click("打开最近编辑文件 " + path); err != nil {
 		t.Fatal(err)
 	}
+	waitForOpens(t, a)
+	view.Frame()
 	if a.current() == nil || a.current().path != path {
 		t.Fatal("file not opened")
 	}

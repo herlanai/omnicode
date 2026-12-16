@@ -30,6 +30,7 @@ func TestHTTPProjectFileAndNativeSend(t *testing.T) {
 	if err := tt.Click("HTTP 请求"); err != nil {
 		t.Fatal(err)
 	}
+	waitForOpens(t, a)
 	d := a.current()
 	if d == nil || d.path != filepath.Join(a.root, "requests.http") {
 		t.Fatal("missing project collection")

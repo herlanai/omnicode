@@ -35,6 +35,7 @@ func TestProjectsInOneWindow(t *testing.T) {
 	if err := view.Click("beta.go"); err != nil {
 		t.Fatal(err)
 	}
+	waitForOpens(t, a)
 	if a.root != second.path || a.current().name != "beta.go" {
 		t.Fatal("wrong active project")
 	}

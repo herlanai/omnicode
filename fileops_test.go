@@ -19,6 +19,7 @@ func TestFileOperations(t *testing.T) {
 	if e := a.applyFilePrompt(); e != nil {
 		t.Fatal(e)
 	}
+	waitForOpens(t, a)
 	d := a.current()
 	d.state.Buffer.Set("package main\n")
 	moved := filepath.Join(root, "renamed")
@@ -117,6 +118,7 @@ func TestFileContextMenu(t *testing.T) {
 	}
 	tester.Type("new.txt")
 	tester.Key(0, ui.KeyEnter)
+	waitForOpens(t, a)
 	if a.current() == nil || a.current().name != "new.txt" {
 		t.Fatal("created file did not open")
 	}

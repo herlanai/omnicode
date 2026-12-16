@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/format"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 )
 
 type app struct {
+	store                      documentStore
+	opening                    []*fileOpen
 	database                   databasePanel
 	recentFiles                []string
 	recentFilesCollapsed       bool
@@ -68,13 +71,10 @@ type app struct {
 	wrap                       bool
 }
 
-func newApp(root string) *app {
-	a := &app{expanded: map[string]bool{}, active: -1, sidebar: true, sidebarWidth: 246, referenceEditorPercent: 76, gitChangesWidth: 270, split: 52, prefs: defaultPreferences()}
+func newWorkspace(prefs preferences, store documentStore, refresh documentRefresh) *app {
+	a := &app{expanded: map[string]bool{}, active: -1, sidebar: true, sidebarWidth: 246, referenceEditorPercent: 76, gitChangesWidth: 270, split: 52, prefs: prefs, store: store, documentRefresh: refresh}
 	a.newAITab()
 	a.applyAppearance()
-	if root != "" {
-		a.setRoot(root)
-	}
 	return a
 }
 func (a *app) current() *document {
@@ -119,6 +119,7 @@ func (a *app) activateFolder(folder *workspaceFolder) bool {
 	a.fileFilter.close()
 	a.schedules = schedulePanel{open: a.schedules.open}
 	a.ai.tabs = nil
+	a.ai.shownTab = nil
 	a.ai.serial = 0
 	a.newAITab()
 	a.closeIntelligence()
@@ -145,24 +146,47 @@ func (a *app) refresh() {
 	}
 	a.index = nil
 }
+
+// Synchronous loading is reserved for offline screenshots and test fixtures.
 func (a *app) open(path string) {
-	d, err := loadDocument(path)
+	a.opening = nil
+	path, err := documentPath(path)
 	if err != nil {
 		a.report(err)
 		return
 	}
-	if !a.activateForPath(d.path) {
+	if a.activateDocument(path) {
+		return
+	}
+	d, err := a.store.loadResolvedDocument(path)
+	if err != nil {
+		a.report(err)
+		return
+	}
+	a.showDocument(d)
+}
+
+func (a *app) activateDocument(path string) bool {
+	for i, d := range a.docs {
+		if d.path == path {
+			if a.activateForPath(path) {
+				a.active = i
+				a.git.visible = false
+				a.focusEditor = true
+				a.quick = false
+			}
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) showDocument(d *document) {
+	if a.activateDocument(d.path) || !a.activateForPath(d.path) {
 		return
 	}
 	a.git.visible = false
 	a.focusEditor = true
-	for i, existing := range a.docs {
-		if existing.path == d.path {
-			a.active = i
-			a.quick = false
-			return
-		}
-	}
 	a.docs = append(a.docs, d)
 	a.active = len(a.docs) - 1
 	a.quick = false
@@ -181,7 +205,7 @@ func (a *app) pick(directory bool) {
 		if directory {
 			a.chooseFolder(p)
 		} else {
-			a.open(p)
+			a.requestOpen(p)
 		}
 	}
 }
@@ -204,7 +228,7 @@ func (a *app) save(d *document, as bool) bool {
 			return false
 		}
 	}
-	if err := d.save(path); err != nil {
+	if err := a.store.save(d, path); err != nil {
 		a.report(err)
 		return false
 	}
@@ -242,6 +266,7 @@ func (a *app) closeAllDocuments() {
 			return
 		}
 	}
+	a.opening = nil
 	for len(a.docs) > 0 {
 		a.removeDocument(len(a.docs) - 1)
 	}
@@ -250,7 +275,7 @@ func (a *app) closeAllDocuments() {
 
 func (a *app) removeDocument(i int) {
 	a.releaseDocument(a.docs[i])
-	a.docs = append(a.docs[:i], a.docs[i+1:]...)
+	a.docs = slices.Delete(a.docs, i, i+1)
 	if i < a.active {
 		a.active--
 	}
@@ -259,6 +284,9 @@ func (a *app) removeDocument(i int) {
 	}
 }
 func (a *app) releaseDocument(d *document) {
+	if d.blame != nil {
+		d.stopBlame()
+	}
 	if h := d.http; h != nil && h.cancel != nil {
 		h.cancel()
 	}
@@ -350,6 +378,7 @@ func muted(c *ui.Context, text string) ui.Element {
 }
 func (a *app) view(c *ui.Context) {
 	defer a.checkpointWorkspace()
+	a.tickOpen(c)
 	a.tickExplorer(c)
 	a.tickDocuments(c)
 	a.tickGit(c)
@@ -593,7 +622,7 @@ func (a *app) tree(c *ui.Context, folder *workspaceFolder, entries []*entry, dep
 			if node.dir {
 				a.expanded[node.path] = !a.expanded[node.path]
 			} else {
-				a.open(node.path)
+				a.requestOpen(node.path)
 			}
 		})
 		if a.treeSelection == node.path {
@@ -611,7 +640,7 @@ func (a *app) tree(c *ui.Context, folder *workspaceFolder, entries []*entry, dep
 				icon(c, "folder", 14)
 			} else {
 				ui.Box(c).Width(10)
-				icon(c, "file", 14)
+				fileIcon(c, node.name)
 			}
 			ui.Text(c, node.name).FontSize(a.theme.FontSize).MaxLines(1).MinWidth(0).Tooltip(node.name)
 		})
@@ -666,6 +695,7 @@ func (a *app) content(c *ui.Context) {
 						}
 						action(c, "activate", title, func() {
 							if a.activateForPath(doc.path) {
+								a.opening = nil
 								a.active = idx
 								a.focusEditor = true
 							}
@@ -782,7 +812,7 @@ func (a *app) quickView(c *ui.Context) {
 		}
 		if input.Submitted() {
 			if len(matches) > 0 {
-				a.open(filepath.Join(a.root, matches[0]))
+				a.requestOpen(filepath.Join(a.root, matches[0]))
 			} else if len(a.contentSearch.hits) > 0 {
 				a.openContentHit(a.contentSearch.hits[0])
 			}
@@ -799,7 +829,10 @@ func (a *app) quickView(c *ui.Context) {
 				}
 				for _, p := range matches {
 					path := p
-					action(c, path, path, func() { a.open(filepath.Join(a.root, path)) }).FillWidth().Justify(ui.Start)
+					action(c, path, "", func() { a.requestOpen(filepath.Join(a.root, path)) }).Label(path).FillWidth().Justify(ui.Start).AlignItems(ui.Center).Gap(7).Children(func() {
+						fileIcon(c, path)
+						ui.Text(c, path).MinWidth(0).MaxLines(1).FontSize(a.theme.FontSize).FontWeight(500)
+					})
 				}
 
 				if a.query != "" {
@@ -811,7 +844,13 @@ func (a *app) quickView(c *ui.Context) {
 					for i, hit := range a.contentSearch.hits {
 						hit := hit
 						ui.Button(c.Key(fmt.Sprintf("content-hit-%d", i)), "").FillWidth().Padding(10).Radius(6).Border(0, ui.Transparent).Background(ui.Transparent).Label(contentHitLabel(hit)).OnClick(func() { a.openContentHit(hit) }).Children(func() {
-							ui.Column(c).FillWidth().Gap(4).Children(func() { ui.Text(c, contentHitLabel(hit)).FontSize(12); muted(c, hit.Snippet).MaxLines(2).Wrap() })
+							ui.Row(c).FillWidth().Gap(7).AlignItems(ui.Center).Children(func() {
+								fileIcon(c, hit.Path)
+								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+									ui.Text(c, contentHitLabel(hit)).FontSize(12).MaxLines(1)
+									muted(c, hit.Snippet).MaxLines(2).Wrap()
+								})
+							})
 						})
 					}
 					if a.contentSearch.limited {
@@ -824,7 +863,7 @@ func (a *app) quickView(c *ui.Context) {
 	})
 }
 func (a *app) status(c *ui.Context) {
-	if len(a.docs) == 0 && a.notice == "" {
+	if len(a.docs) == 0 && a.notice == "" && len(a.opening) == 0 {
 		return
 	}
 	ui.Row(c).Height(28).Shrink(0).Padding(0, 14).Gap(14).AlignItems(ui.Center).Background(a.theme.Sidebar).Children(func() {
@@ -845,6 +884,9 @@ func (a *app) status(c *ui.Context) {
 		}
 		if a.notice != "" {
 			text = a.notice
+		}
+		if len(a.opening) > 0 {
+			text = "正在打开 · " + filepath.Base(a.opening[0].path)
 		}
 		for _, d := range a.docs {
 			if d.saveError != "" {
@@ -923,7 +965,7 @@ func (a *app) autosave(c *ui.Context) {
 }
 
 func (a *app) writeAuto(d *document) bool {
-	if err := d.save(d.path); err != nil {
+	if err := a.store.save(d, d.path); err != nil {
 		d.autoFailed = true
 		d.saveError = "自动保存失败 · " + d.name + "：" + err.Error()
 		return false

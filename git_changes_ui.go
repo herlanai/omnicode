@@ -234,7 +234,7 @@ func (a *app) gitFileGroup(c *ui.Context, staged bool) {
 					}
 					m.Separator()
 					if m.Item("打开文件").Chosen() {
-						a.open(filepath.Join(a.root, f.Path))
+						a.requestOpen(filepath.Join(a.root, f.Path))
 					}
 					a.gitFileExtras(m, f)
 					if !staged && !f.Conflict && f.Index != "?" && m.Item("丢弃未暂存修改…").Chosen() {

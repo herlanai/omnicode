@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"slices"
 )
 
@@ -13,7 +12,7 @@ type workspaceSession struct {
 }
 
 func (a *app) checkpointWorkspace() {
-	if !a.trackWorkspace || a.projects == nil {
+	if !a.trackWorkspace || a.projects == nil || len(a.opening) > 0 && a.opening[0].restore {
 		return
 	}
 	s := workspaceSession{Root: a.root}
@@ -81,19 +80,7 @@ func (a *app) restoreWorkspace() error {
 		a.activateFolder(activeFolder)
 	}
 	for _, path := range s.Files {
-		info, err := os.Stat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		d, err := loadDocument(path)
-		if err != nil {
-			continue
-		}
-		a.docs = append(a.docs, d)
-		if a.active < 0 || path == s.Active {
-			a.active = len(a.docs) - 1
-		}
+		a.enqueueOpen(&fileOpen{path: path, restore: true, active: path == s.Active})
 	}
-	a.focusEditor = a.current() != nil
 	return nil
 }

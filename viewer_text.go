@@ -14,6 +14,7 @@ func (a *app) textContent(c *ui.Context, d *document) {
 	if !isHTTPDocument(d.name) {
 		a.bindReferenceMenu(d)
 	}
+	a.bindBlame(c, d)
 	e := editor.View(c.Key(d.description()+"-editor"), d.state).Fill().AutoFocus()
 	if e.Focused() && c.Shortcut(ui.Cmd, ui.KeyI) {
 		a.attachAISelection(d)

@@ -8,12 +8,13 @@ import (
 )
 
 func refreshFixture(t *testing.T) (*app, *document, documentRead) {
+	store := newDocumentStore(newFileIO())
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "note.md")
 	if err := os.WriteFile(path, []byte("original\ntext\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	d, err := loadDocument(path)
+	d, err := store.loadDocument(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,6 +22,7 @@ func refreshFixture(t *testing.T) (*app, *document, documentRead) {
 }
 
 func TestDocumentRefreshExternalWrites(t *testing.T) {
+	files := newFileIO()
 	for _, atomic := range []bool{false, true} {
 		name := "in-place"
 		if atomic {
@@ -51,7 +53,7 @@ func TestDocumentRefreshExternalWrites(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			a.applyDocumentUpdates(readDocumentUpdates([]documentRead{r}))
+			a.applyDocumentUpdates(files.readDocumentUpdates([]documentRead{r}))
 			if d.state.Buffer.String() != string(data) || d.diskHash != sha256.Sum256(data) || d.state.Buffer.Modified() {
 				t.Fatal("external contents not reloaded cleanly")
 			}
@@ -59,7 +61,7 @@ func TestDocumentRefreshExternalWrites(t *testing.T) {
 				t.Fatal("view state lost")
 			}
 			r.hash, r.version = d.diskHash, d.state.Buffer.Version()
-			if len(readDocumentUpdates([]documentRead{r})) != 0 {
+			if len(files.readDocumentUpdates([]documentRead{r})) != 0 {
 				t.Fatal("unchanged file reloaded")
 			}
 		})
@@ -67,13 +69,14 @@ func TestDocumentRefreshExternalWrites(t *testing.T) {
 }
 
 func TestDocumentRefreshProtectsLocalChanges(t *testing.T) {
+	files := newFileIO()
 	for _, scenario := range []string{"dirty", "saved", "closed", "renamed", "edited-undone"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, d, r := refreshFixture(t)
 			if err := os.WriteFile(d.path, []byte("external"), 0644); err != nil {
 				t.Fatal(err)
 			}
-			updates := readDocumentUpdates([]documentRead{r})
+			updates := files.readDocumentUpdates([]documentRead{r})
 			switch scenario {
 			case "dirty":
 				d.state.Buffer.Set("local")
@@ -101,17 +104,19 @@ func TestDocumentRefreshProtectsLocalChanges(t *testing.T) {
 }
 
 func TestDocumentRefreshRetriesMissingAndInvalidFiles(t *testing.T) {
+	files := newFileIO()
+	store := newDocumentStore(newFileIO())
 	a, d, r := refreshFixture(t)
 	if err := os.Remove(d.path); err != nil {
 		t.Fatal(err)
 	}
-	if len(readDocumentUpdates([]documentRead{r})) != 0 {
+	if len(files.readDocumentUpdates([]documentRead{r})) != 0 {
 		t.Fatal("missing file generated update")
 	}
 	if err := os.WriteFile(d.path, []byte{0xff, 0}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if len(readDocumentUpdates([]documentRead{r})) != 0 {
+	if len(files.readDocumentUpdates([]documentRead{r})) != 0 {
 		t.Fatal("invalid text generated update")
 	}
 	data := []byte("new\r\n")
@@ -119,11 +124,11 @@ func TestDocumentRefreshRetriesMissingAndInvalidFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.state.Select(13, 13)
-	a.applyDocumentUpdates(readDocumentUpdates([]documentRead{r}))
+	a.applyDocumentUpdates(files.readDocumentUpdates([]documentRead{r}))
 	if d.state.Buffer.String() != "new\n" || d.state.Buffer.LineEnding() != "\r\n" || d.state.Cursor() > d.state.Buffer.Len() {
 		t.Fatal("recreated file or CRLF/selection not handled")
 	}
-	if err := d.save(d.path); err != nil {
+	if err := store.save(d, d.path); err != nil {
 		t.Fatal(err)
 	}
 	actual, err := os.ReadFile(d.path)

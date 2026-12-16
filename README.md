@@ -1,22 +1,22 @@
 # omnicode
 
-原生窗口、Go 控件、编辑器、Markdown、终端、SQLite 和内置 AI 服务基于 [omnigo](https://github.com/herlanai/omnigo)。应用层在 `internal/ui`、`internal/editor`、`internal/forma` 中组合公开组件，业务逻辑保持独立。开发构建使用相邻的 `../omnigo` 源码目录（见 `go.mod`）。
+原生窗口、Go 控件、编辑器、Markdown、终端、SQLite 和内置 AI 服务基于 [omnigo](https://github.com/herlanai/omnigo)。应用层在 `internal/ui`、`internal/editor`、`internal/forma` 中组合公开组件，业务逻辑保持独立。启动时通过 [omnifuse](https://github.com/herlanai/omnifuse) 注入默认设置、文档存储和自动刷新服务。每个应用实例共享一个按需分配的文件读写缓冲区。
 
 一个安静、专注的原生代码编辑器。采用 Codex 风格的浅色布局，集成代码编辑、Markdown 阅读、AI 助手、终端和项目管理功能。
 
 ## 运行
 
-源码运行需要 Go 1.27.3+，并按 `go.mod` 准备依赖，包括其中指定的本地替换目录。依赖就绪后执行：
+源码运行需要 Go 1.27.3+ 和 patch。当前构建脚本在临时工作区为 omnigo v0.1.16 应用长行渲染修复，不修改模块缓存，也无需本地 omnigo 仓库。直接使用 `go run` 会跳过此修复。
 
 ```sh
 go mod download
-go run .
+bash scripts/go-editor.sh run .
 ```
 
 ```sh
-go run . /path/to/project                    # 打开项目
-go run . --config-dir /tmp/omnicode-check /path/to/project # 使用独立配置目录
-go run . /path/to/project /path/to/main.go   # 同时打开文件
+bash scripts/go-editor.sh run . /path/to/project                    # 打开项目
+bash scripts/go-editor.sh run . --config-dir /tmp/omnicode-check /path/to/project # 使用独立配置目录
+bash scripts/go-editor.sh run . /path/to/project /path/to/main.go   # 同时打开文件
 make build                                 # bin/omnicode
 make bundle                                # 当前 Mac 架构：.app 和 .dmg
 make bundle-intel                          # Intel Mac（x86_64）
@@ -70,8 +70,8 @@ macOS 使用 ⌘，Windows / Linux 使用 Ctrl。
 ```sh
 go test ./...
 go vet ./...
-go run . -screenshot artifacts/editor.png . main.go
-go run . -preview -screenshot artifacts/markdown.png . README.md
+bash scripts/go-editor.sh run . -screenshot artifacts/editor.png . main.go
+bash scripts/go-editor.sh run . -preview -screenshot artifacts/markdown.png . README.md
 ```
 
 `-screenshot` 使用同一份原生 UI 的软件渲染器输出 PNG，不启动浏览器。输出目录需要预先创建。测试覆盖编辑和撤销、快速打开、Markdown 预览、侧栏、标签关闭，以及自动保存防抖、后台标签保存、保存冲突、CRLF、权限、符号链接、二进制和大文件拒绝。

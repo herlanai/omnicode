@@ -338,11 +338,12 @@ func (a *app) reloadGitDocuments() {
 	for _, d := range a.docs {
 		original := d
 		if d.path != "" && inside(a.root, d.path) && d.editable() && !d.state.Buffer.Modified() {
-			if fresh, e := loadDocument(d.path); e == nil {
-				fresh.preview = d.preview
-				d = fresh
-			} else if os.IsNotExist(e) {
+			if fresh, e := a.store.reloadIfChanged(d); os.IsNotExist(e) {
+				a.releaseDocument(d)
 				continue
+			} else if e == nil && fresh != d {
+				a.releaseDocument(d)
+				d = fresh
 			}
 		}
 		if original == current {
@@ -615,7 +616,7 @@ func (a *app) gitPreviewPane(c *ui.Context) {
 					iconButton(c, "history-back", "history", "返回提交图表", func() { p.selection = ""; p.patch = nil; p.diff = nil }).Size(26, 26).Padding(5)
 				}
 				if p.filePath != "" {
-					iconButton(c, "git-open-file", "external", "在编辑器中打开", func() { a.open(filepath.Join(a.root, p.filePath)) }).Size(26, 26).Padding(5)
+					iconButton(c, "git-open-file", "external", "在编辑器中打开", func() { a.requestOpen(filepath.Join(a.root, p.filePath)) }).Size(26, 26).Padding(5)
 				}
 			})
 		}

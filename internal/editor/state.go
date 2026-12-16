@@ -101,6 +101,14 @@ const (
 )
 
 type State struct {
+	Annotations                       []string
+	AnnotationWidth                   float64
+	ToggleAnnotations                 func()
+	AnnotationMenu                    func(*ui.Context, *ui.Menu, int)
+	annotationTarget                  int
+	annotationHits                    []annotationHit
+	gutterMenu                        bool
+	annotationRows                    annotationLayout
 	Buffer                            *Buffer
 	Font                              ui.Font
 	LineHeight                        float32
