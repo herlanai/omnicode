@@ -136,6 +136,7 @@ type State struct {
 	hoverStart, hoverEnd              int
 	diagnostics                       []Diagnostic
 	diagnosticVersion                 uint64
+	find                              editorFind
 	focusFind                         bool
 	viewID                            string
 	hoverRequested                    bool
@@ -234,19 +235,19 @@ func (st *State) lineHeight() float64 {
 func (st *State) LineTop(line int) float64 { return float64(line)*st.lineHeight() + 10 - st.ScrollY() }
 func (st *State) Find(query string) {
 	st.ensure()
-	st.native.Find.Open = true
-	if st.native.Find.Query == nil {
-		st.native.Find.Query = native.NewTextBuffer(query)
+	st.find.Open = true
+	if st.find.Query == nil {
+		st.find.Query = native.NewTextBuffer(query)
 	} else {
-		st.native.Find.Query.Set(query)
+		st.find.Query.Set(query)
 	}
 }
 func (st *State) FindMatches() (int, int) {
 	st.ensure()
-	if st.native.Find.Query == nil {
+	if st.find.Query == nil {
 		return 0, 0
 	}
-	q := st.native.Find.Query.String()
+	q := st.find.Query.String()
 	if q == "" {
 		return 0, 0
 	}
@@ -258,7 +259,7 @@ func (st *State) Run(command Command) {
 	case Cancel:
 		st.completions = nil
 		st.hover = ""
-		st.native.Find.Open = false
+		st.find.Open = false
 		st.native.Text.CancelComposition()
 	case Undo:
 		if !st.ReadOnly {
@@ -271,13 +272,12 @@ func (st *State) Run(command Command) {
 			st.selections = nil
 		}
 	case Find:
-		st.native.Find.Open = true
+		st.completions = nil
+		st.find.Open = true
 		st.focusFind = true
 	case FindNext, FindPrevious:
-		if st.native.Find.Query != nil {
-			st.native.FindNext(st.native.Find.Query.String(), command == FindPrevious)
-			st.selections = nil
-			st.ScrollTo(st.CursorPos().Line)
+		if st.find.Query != nil {
+			st.moveMatch(command == FindPrevious)
 		}
 	case Delete:
 		if st.ReadOnly {
@@ -521,6 +521,10 @@ func (st *State) input(ev ui.InputEvent) bool {
 			st.completionIndex = (st.completionIndex + len(st.completions) - 1) % len(st.completions)
 			return true
 		}
+	}
+	if st.find.Open && key == "escape" {
+		st.Run(Cancel)
+		return true
 	}
 	if ev.Mods&ui.Cmd != 0 {
 		switch key {

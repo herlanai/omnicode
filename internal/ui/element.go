@@ -524,3 +524,10 @@ func (n *node) animatedColor(key string, target Color) Color {
 	}
 	return old.current
 }
+
+// ResetScroll returns a reused viewport to its origin when its content changes.
+func (e Element) ResetScroll() {
+	if e.n.scroll != nil {
+		e.n.scroll.X, e.n.scroll.Y = 0, 0
+	}
+}

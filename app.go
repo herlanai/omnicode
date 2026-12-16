@@ -326,20 +326,22 @@ func (a *app) canQuit() bool {
 	return true
 }
 func (a *app) openGlobalSearch() {
-	a.quick = false
-	a.toggleQuick()
-	a.globalSearch = true
+	a.quick = true
+	a.resetSearch(true)
 }
 func (a *app) toggleQuick() {
-	a.globalSearch = false
 	a.quick = a.settingsOpen || a.schedules.open || a.database.open || !a.quick
+	a.resetSearch(false)
+}
+func (a *app) resetSearch(global bool) {
+	a.globalSearch = global
 	a.leavePage()
 	a.query = ""
 	if a.contentSearch.cancel != nil {
 		a.contentSearch.cancel()
 	}
 	a.contentSearch = contentSearch{}
-	if a.quick && a.index == nil && a.root != "" {
+	if a.quick && !global && a.index == nil && a.root != "" {
 		a.index = fileIndex(a.root)
 	}
 }
@@ -799,14 +801,22 @@ func (a *app) quickView(c *ui.Context) {
 			ui.Text(c, title).FontSize(20).Bold().Grow(1)
 			iconButton(c, "dismiss-quick", "close", "关闭  Esc", func() { a.quick = false })
 		})
-		input := forma.Input(c.Key("query"), &a.query, forma.InputOptions{Placeholder: "搜索文件名或文件内容…"}).Radius(6).FillWidth().AutoFocus()
+		placeholder := "搜索文件名或文件内容…"
+		if a.globalSearch {
+			placeholder = "搜索文件内容…"
+		}
+		input := forma.Input(c.Key("query"), &a.query, forma.InputOptions{Placeholder: placeholder}).Radius(6).FillWidth().AutoFocus()
+		resetScroll := a.contentSearch.query != a.query || a.contentSearch.root != a.root
 		a.updateContentSearch(c)
 		var matches []string
-		for _, p := range a.index {
-			if !a.globalSearch && strings.Contains(strings.ToLower(p), strings.ToLower(a.query)) {
-				matches = append(matches, p)
-				if len(matches) == 100 {
-					break
+		if !a.globalSearch {
+			query := strings.ToLower(a.query)
+			for _, p := range a.index {
+				if strings.Contains(strings.ToLower(p), query) {
+					matches = append(matches, p)
+					if len(matches) == 100 {
+						break
+					}
 				}
 			}
 		}
@@ -818,11 +828,20 @@ func (a *app) quickView(c *ui.Context) {
 			}
 		}
 		if a.root == "" {
-			action(c, "quick-folder", "打开文件夹", func() { a.pick(true); a.index = fileIndex(a.root) })
-		} else if len(matches) == 0 && len(a.contentSearch.hits) == 0 && !a.contentSearch.busy {
+			action(c, "quick-folder", "打开文件夹", func() {
+				a.pick(true)
+				if !a.globalSearch {
+					a.index = fileIndex(a.root)
+				}
+			})
+		} else if a.query != "" && len(matches) == 0 && len(a.contentSearch.hits) == 0 && !a.contentSearch.busy && !a.contentSearch.limited {
 			muted(c, "没有匹配的文件或内容")
 		}
-		ui.Scroll(c).Grow(1).FillWidth().Children(func() {
+		results := ui.Scroll(c.Key("search-results")).Grow(1).FillWidth()
+		if resetScroll {
+			results.ResetScroll()
+		}
+		results.Children(func() {
 			ui.Column(c).FillWidth().Gap(3).Children(func() {
 				if len(matches) > 0 && a.query != "" {
 					muted(c, "文件").Margin(0, 0, 6, 0)
@@ -835,26 +854,19 @@ func (a *app) quickView(c *ui.Context) {
 					})
 				}
 
-				if a.query != "" {
+				if a.contentSearch.busy || len(a.contentSearch.hits) > 0 || a.contentSearch.limited {
 					label := "文件内容"
 					if a.contentSearch.busy {
 						label += " · 搜索中…"
+					} else if n := len(a.contentSearch.hits); n > 0 {
+						label += fmt.Sprintf(" · %d 条结果", n)
 					}
 					muted(c, label).Margin(12, 0, 6, 0)
 					for i, hit := range a.contentSearch.hits {
-						hit := hit
-						ui.Button(c.Key(fmt.Sprintf("content-hit-%d", i)), "").FillWidth().Padding(10).Radius(6).Border(0, ui.Transparent).Background(ui.Transparent).Label(contentHitLabel(hit)).OnClick(func() { a.openContentHit(hit) }).Children(func() {
-							ui.Row(c).FillWidth().Gap(7).AlignItems(ui.Center).Children(func() {
-								fileIcon(c, hit.Path)
-								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-									ui.Text(c, contentHitLabel(hit)).FontSize(12).MaxLines(1)
-									muted(c, hit.Snippet).MaxLines(2).Wrap()
-								})
-							})
-						})
+						a.searchResultRow(c.Key(fmt.Sprintf("content-hit-%d", i)), hit)
 					}
 					if a.contentSearch.limited {
-						muted(c, "已显示部分结果，请缩小搜索范围")
+						muted(c, "搜索已达到上限，请缩小搜索范围")
 					}
 				}
 			})

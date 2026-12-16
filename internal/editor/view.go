@@ -43,7 +43,7 @@ func View(c *ui.Context, st *State) ui.Element {
 		st.viewID = id
 		if st.focusFind {
 			var handle ui.Handle
-			handle.Bind(c, id+"/code/find/query")
+			handle.Bind(c, id+"/search/query")
 			handle.Focus()
 			st.focusFind = false
 		}
@@ -103,15 +103,19 @@ func View(c *ui.Context, st *State) ui.Element {
 			}
 			return st.input(ev)
 		})
-		_, height := c.Size()
+		width, height := c.Size()
 		editorHeight := max(120, float64(height)-80)
 		if surface := c.Runtime().Surface; surface != nil {
 			if r, ok := surface.Bounds(id); ok && r.H > 0 {
 				editorHeight = max(60, r.H)
+				width = float32(r.W)
 			}
 		}
-		if st.native.Find.Open {
-			editorHeight = max(60, editorHeight-76)
+		var children []*native.Element
+		if st.find.Open {
+			bar, barHeight := st.searchBar(c, id, float64(width))
+			children = append(children, bar)
+			editorHeight = max(1, editorHeight-barHeight)
 		}
 		options := st.editorOptions(editorHeight)
 		selections := st.Selections()
@@ -152,7 +156,7 @@ func View(c *ui.Context, st *State) ui.Element {
 		if st.Annotations != nil {
 			body = st.annotated(c, id, body, options)
 		}
-		children := []*native.Element{body}
+		children = append(children, body)
 		if len(st.completions) > 0 && st.completionVersion == st.Buffer.Version() && st.native.Text.Composition() == "" {
 			st.completion.Select(fmt.Sprint(st.completionIndex))
 			items := make([]native.CompletionItem, len(st.completions))

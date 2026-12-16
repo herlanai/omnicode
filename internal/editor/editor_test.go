@@ -114,8 +114,8 @@ func TestNativeFindInputDoesNotEditDocument(t *testing.T) {
 	if st.Buffer.String() != "one two one" {
 		t.Fatalf("find typed into document: %q", st.Buffer.String())
 	}
-	if st.native.Find.Query == nil || st.native.Find.Query.String() != "one" {
-		t.Fatalf("find input did not receive focus: %s open=%v query=%v", tester.Runtime.Surface.Focused(), st.native.Find.Open, st.native.Find.Query)
+	if st.find.Query == nil || st.find.Query.String() != "one" {
+		t.Fatalf("find input did not receive focus: %s open=%v query=%v", tester.Runtime.Surface.Focused(), st.find.Open, st.find.Query)
 	}
 	count, _ := st.FindMatches()
 	if count != 2 {

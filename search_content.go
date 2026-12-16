@@ -166,3 +166,25 @@ func (a *app) openContentHit(hit contentHit) {
 	})
 }
 func contentHitLabel(hit contentHit) string { return fmt.Sprintf("%s:%d", hit.Path, hit.Line) }
+
+// Reserve a full heading and two snippet lines. A content button otherwise
+// defaults to 24 DIP, clipping both the icon and the text inside its padding.
+func (a *app) searchResultRow(c *ui.Context, hit contentHit) {
+	label := contentHitLabel(hit)
+	row := ui.ButtonBase(c).Label(label).FillWidth().Height(66).Shrink(0).Padding(6, 12, 6, 10).Gap(8).Radius(6).AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).OnClick(func() { a.openContentHit(hit) })
+	if row.Hovered() {
+		row.Background(c.Theme().SurfaceHover)
+	}
+	row.Children(func() {
+		fileIcon(c, hit.Path)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("%s:%d", filepath.Base(hit.Path), hit.Line)).FontSize(12).FontWeight(500).MaxLines(1).Tooltip(label)
+				if dir := filepath.Dir(hit.Path); dir != "." {
+					muted(c, dir).MinWidth(0).Grow(1).MaxLines(1)
+				}
+			})
+			muted(c, hit.Snippet).FillWidth().MaxLines(2).Wrap()
+		})
+	})
+}
