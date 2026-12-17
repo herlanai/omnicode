@@ -98,7 +98,6 @@ func (a *app) initProjectStore() {
 	}
 	a.projects = store
 	a.loadRecentFiles()
-	a.restoreLatestAI()
 	if a.root != "" {
 		a.rememberProject()
 	} else {

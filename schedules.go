@@ -75,8 +75,32 @@ func (t scheduledTask) next(now time.Time) (time.Time, error) {
 }
 
 func (s *projectStore) initSchedules() error {
-	_, err := s.db.Execute(context.Background(), scheduleTable)
-	return err
+	ctx := context.Background()
+	if _, err := s.db.Execute(ctx, scheduleTable); err != nil {
+		return err
+	}
+	// Keep the original due time, including an intentional pause.
+	if _, err := s.db.Execute(ctx, `UPDATE scheduled_tasks SET engine=? WHERE engine=?`, builtinEngine, legacyPiEngine); err != nil {
+		return err
+	}
+	// The previous migration discarded due. Recover only its marked rows.
+	const marker = "原引擎已移除，请确认引擎后再启用"
+	rows, err := s.db.Query(ctx, `SELECT id,cadence,clock FROM scheduled_tasks WHERE engine=? AND due=0 AND result=?`, builtinEngine, marker)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	for _, r := range rows.Values {
+		t := scheduledTask{cadence: r[1].(string), clock: r[2].(string)}
+		next, err := t.next(now)
+		if err != nil {
+			continue
+		}
+		if _, err = s.db.Execute(ctx, `UPDATE scheduled_tasks SET due=?,result='' WHERE id=? AND engine=? AND due=0 AND result=?`, next.Unix(), r[0], builtinEngine, marker); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func (a *app) loadSchedules() error {
 	rows, err := a.projects.db.Query(context.Background(), `SELECT id,name,prompt,engine,cadence,clock,due,last_run,result,workspace FROM scheduled_tasks ORDER BY due=0,due,id`)

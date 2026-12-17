@@ -105,13 +105,13 @@ func TestAssistantOCRReviewsApprovalCopy(t *testing.T) {
 	}
 	root, temp := t.TempDir(), t.TempDir()
 	prefs := defaultPreferences()
-	prefs.Engine = "pi-coding-agent"
-	prefs.PiPath = filepath.Join(t.TempDir(), "pi")
-	t.Setenv("DEEPSEEK_API_KEY", "test")
+	prefs.Engine = "CodeBuddy CLI"
+	prefs.BuddyPath = filepath.Join(t.TempDir(), "codebuddy")
+
 	// Check that the delegated reviewer actually receives both the bundled
 	// rules and the pending edit, even in a project without Git metadata.
-	script := "#!/bin/sh\ngrep -q reviewRules git-review.json && grep -q pending_edit git-review.json || exit 1\necho '{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"text_delta\",\"delta\":\"reviewed\"}}'\n"
-	if err := os.WriteFile(prefs.PiPath, []byte(script), 0700); err != nil {
+	script := "#!/bin/sh\ngrep -q reviewRules git-review.json && grep -q pending_edit git-review.json || exit 1\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"reviewed\"}]}}'\n"
+	if err := os.WriteFile(prefs.BuddyPath, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	events := make(chan aiEvent, 8)
@@ -153,20 +153,20 @@ func TestCurrentFileReviewStreamsBeforeEngineExit(t *testing.T) {
 	}
 	a := newApp(t.TempDir())
 	dir := t.TempDir()
-	a.prefs.Engine = "CodeBuddy CLI"
-	a.prefs.BuddyPath = "/nonexistent/codebuddy"
-	a.ai.engine = "pi-coding-agent"
-	a.prefs.PiPath = filepath.Join(dir, "pi")
+	a.prefs.Engine = "DSH"
+	a.prefs.DSHPath = "/nonexistent/dsh"
+	a.ai.engine = "CodeBuddy CLI"
+	a.prefs.BuddyPath = filepath.Join(dir, "codebuddy")
 	ack := filepath.Join(dir, "continue")
 	t.Setenv("REVIEW_STREAM_ACK", ack)
-	t.Setenv("DEEPSEEK_API_KEY", "test")
+
 	script := `#!/bin/sh
-echo '{"type":"message_update","assistantMessageEvent":{"type":"thinking_start"}}'
-echo '{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"first"}}'
+echo '{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"thinking"}}}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"first"}}}'
 while [ ! -f "$REVIEW_STREAM_ACK" ]; do sleep 0.05; done
-echo '{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":" second"}}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":" second"}}}'
 `
-	if err := os.WriteFile(a.prefs.PiPath, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(a.prefs.BuddyPath, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	r := &gitReviewUI{root: a.root, fileSnapshot: &GitReviewSnapshot{Scope: "current-file", Files: []GitReviewFile{{Path: "file.go", Diff: "package main"}}}}

@@ -45,32 +45,21 @@ func TestAIEntryAndLayout(t *testing.T) {
 		t.Fatal("hiding must preserve draft")
 	}
 }
-func TestAIModelCommand(t *testing.T) {
-	p := defaultPreferences()
-	p.Engine = "pi-coding-agent"
-	p.PiPath = "/bin/echo"
-	t.Setenv("DEEPSEEK_API_KEY", "test-only")
-	dir := t.TempDir()
-	cmd, env, err := aiCommand(p, "literal $(touch /tmp/not-executed)", dir, dir)
-	if err != nil {
-		t.Fatal(err)
+func TestAIProgressUpdatesConversation(t *testing.T) {
+	a := newApp("")
+	a.ai.running = true
+	a.ai.messages = []aiMessage{{role: "assistant"}}
+	a.ai.events = make(chan aiEvent, 4)
+	a.ai.events <- aiEvent{progress: "写入 · main.go", toolID: "write-1"}
+	a.ai.events <- aiEvent{text: "正在完成修改"}
+	a.drainAI()
+	if a.ai.messages[0].text != "正在完成修改" || len(a.ai.activities) != 1 || a.ai.activities[0].toolDone {
+		t.Fatal("live conversation not updated")
 	}
-	if !strings.HasPrefix(cmd[len(cmd)-1], "omnicode task:\nliteral $") {
-		t.Fatal("prompt not passed literally")
-	}
-	if len(env) != 2 || env[0] != "PI_CODING_AGENT_DIR="+dir || env[1] != "OMNICODE_PI_EVENT_STREAM=1" {
-		t.Fatal("config not isolated")
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "models.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(b), "test-only") || !strings.Contains(string(b), "$DEEPSEEK_API_KEY") {
-		t.Fatal("secret embedded in config")
-	}
-	t.Setenv("DEEPSEEK_API_KEY", "")
-	if _, _, err = aiCommand(p, "task", dir, dir); err == nil {
-		t.Fatal("missing key accepted")
+	a.ai.events <- aiEvent{progress: "写入", toolID: "write-1", toolDone: true}
+	a.drainAI()
+	if len(a.ai.activities) != 1 || !a.ai.activities[0].toolDone || a.ai.activities[0].progress != "写入 · main.go" {
+		t.Fatal("tool completion lost its target")
 	}
 }
 func TestAIRunAndCancellation(t *testing.T) {

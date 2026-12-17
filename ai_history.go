@@ -141,7 +141,43 @@ func (a *app) restoreAIChat(root, id string) {
 		return
 	}
 	a.discardAIChanges()
-	a.ai.aiSession.applyStoredChat(root, id, chat)
+	a.restoreChatSession(root, id, chat)
+}
+
+func (a *app) restoreChatSession(root, id string, chat storedAIChat) {
+	p := a.ai.aiSession
+	p.applyStoredChat(root, id, chat)
+	if chat.QueuePaused || chat.Error != "" || len(chat.Queue) == 0 || len(p.queue.Items) != len(chat.Queue) || root != a.root || a.git.mutating {
+		return
+	}
+	// Only the leading retired-engine tasks may auto-start. Keep other
+	// restored requests behind the usual manual resume boundary.
+	if chat.Queue[0].Config.Engine != legacyPiEngine {
+		return
+	}
+	for _, r := range chat.Queue {
+		if r.Config.Engine != legacyPiEngine {
+			if p.queue.resumeManually == nil {
+				p.queue.resumeManually = make(map[string]bool)
+			}
+			p.queue.resumeManually[r.ID] = true
+		}
+	}
+	// Claim this restore once across windows before starting a provider.
+	res, err := a.projects.db.Execute(context.Background(), `UPDATE ai_conversations SET payload=json_set(payload,'$.queuePaused',json('true'))
+		WHERE workspace=? AND id=? AND json_extract(payload,'$.queue[0].id')=?
+		AND json_extract(payload,'$.queue[0].config.engine')=?
+		AND NOT coalesce(json_extract(payload,'$.queuePaused'),0)`, root, id, chat.Queue[0].ID, legacyPiEngine)
+	if err != nil {
+		p.storageErr = err.Error()
+		return
+	}
+	if res.RowsAffected == 0 {
+		return
+	}
+	p.queue.Paused = false
+	p.queue.Reason = ""
+	a.continueAIQueue(p, false)
 }
 
 func (p *aiSession) applyStoredChat(root, id string, chat storedAIChat) {
@@ -161,6 +197,10 @@ func (p *aiSession) applyStoredChat(root, id string, chat storedAIChat) {
 	p.draft = chat.Draft
 	p.engine = chat.Engine
 	p.choice = chat.Choice
+	if p.engine == legacyPiEngine {
+		p.engine = builtinEngine
+		p.choice = aiChoice{}
+	}
 	if p.engine == "Omnicode" {
 		p.engine = builtinEngine
 	}
@@ -224,7 +264,7 @@ func (a *app) openHistoryEntry(id string) {
 		return
 	}
 	a.newAITab()
-	a.ai.aiSession.applyStoredChat(a.root, id, chat)
+	a.restoreChatSession(a.root, id, chat)
 	a.showAI()
 }
 

@@ -123,7 +123,8 @@ Open Settings with the lower-left gear, the system status menu, or ⌘ ,. Choose
 
 Choose a default engine and configure its CLI path. Settings detects common paths and preserves manual overrides. Click the sparkle icon at the top right to open the AI panel. Sending a task starts the selected engine in the current project's working directory.
 
-- **[Pi](https://pi.dev/docs/latest/models)** ships with Node in the installer. Supply your model API key. Choose a `deepseek-flash` or `glm-5.3` template or add a custom model. Set the default model, provider ID, actual model ID, endpoint, protocol, and key to match your provider. Template names do not guarantee API availability.
+- **omnicode** uses the configured model and API key with an OpenAI-compatible Chat Completions endpoint.
+- **Codex** uses your local CLI login. Select the model and reasoning effort in the chat panel.
 - **[CodeBuddy CLI](https://www.codebuddy.cn/cli/)** requires a separate installation and uses its own login and model settings.
 - **[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)** requires its own installation and credentials. omnicode can launch DeepSeek Harness.app directly from `/Applications` or `~/Applications` without a global command.
 
@@ -136,7 +137,7 @@ The panel supports multi-turn chat, Markdown replies, stopping tasks, starting s
 - Select a hunk in the AI diff window and add feedback to the original chat draft with the before and after code and location. This leaves sending and approval to you. See [Orca workflow improvements](docs/orca-ai-improvements.md).
 - Requests pass arguments directly to the CLI without shell interpolation. The previous eight messages provide context. Full messages and drafts share `os.UserConfigDir()/omnicode/cache.sqlite` with project history. The latest session reopens per project. History lists the most recent 100 sessions and retains older records.
 - Sending, completing a task, and closing the window trigger saves. Streaming replies and drafts write at most once every 500 ms. Storage errors appear in the panel. Restarting restores interrupted content without running tasks automatically.
-- Pi and CodeBuddy stream JSON events. CodeBuddy requires `--output-format stream-json --include-partial-messages`. Replies render incrementally with separate tool progress and thinking status. Final events fill missing text without duplicating streamed content. Model errors mark tasks as failed. Raw tool output and command bodies stay hidden by default.
+- Codex and CodeBuddy stream JSON events. CodeBuddy requires `--output-format stream-json --include-partial-messages`. Replies render incrementally with separate tool progress and thinking status. Final events fill missing text without duplicating streamed content. Model errors mark tasks as failed. Raw tool output and command bodies stay hidden by default.
 
 ### File permissions and recovery
 
@@ -152,11 +153,11 @@ Both modes skip `.git`, `node_modules`, `vendor`, `.idea`, `bin`, `artifacts`, a
 
 ### Credentials and engine behavior
 
-**Pi** uses the configured default model and API key. Temporary model files stay in an isolated directory and leave user Pi settings unchanged. Settings masks keys and stores them **unencrypted** in the local user database (directory `0700`, database `0600`). Keys stay out of temporary model files, command arguments, and chat history. Legacy environment variables remain a fallback. Only Pi uses these keys.
+**omnicode** uses the configured default model and API key. Settings masks keys and stores them **unencrypted** in the local user database (directory `0700`, database `0600`). Keys stay out of temporary model files, command arguments, and chat history. Legacy environment variables remain a fallback.
 
 **CodeBuddy** runs with `--permission-mode dontAsk` and process-scoped `--settings`. It grants `Read`, `Write`, and `Edit` for the resolved project path, plus Glob, Grep, and a fixed set of inspection commands (`pwd`, `ls`, `ls -la`, `git status`, `git status --short`, `git diff`, and `git diff --stat`). It grants no unrestricted Bash, Write, or Edit access, avoids `bypassPermissions`, and leaves disk settings unchanged. CodeBuddy handles protected paths, outside-project access, and existing deny rules. These rules alone provide no OS-level isolation.
 
-**DSH** uses the [bundled command runtime](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#bundled-command-runtime) with a headless profile. A temporary patch enables only the normally disabled credentials, authorization, and deepseek-account services. It reads the desktop model choice from `$DSH_HOME/profiles/desktop/cordis.patch.yml` or keeps the headless default. It leaves the exclusive desktop profile and global configuration alone, copies no keys, and removes the patch after the task. omnicode neither injects Pi keys into DSH nor resolves model key environment variables for it.
+**DSH** uses the [bundled command runtime](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#bundled-command-runtime) with a headless profile. A temporary patch enables only the normally disabled credentials, authorization, and deepseek-account services. It reads the desktop model choice from `$DSH_HOME/profiles/desktop/cordis.patch.yml` or keeps the headless default. It leaves the exclusive desktop profile and global configuration alone, copies no keys, and removes the patch after the task. omnicode neither injects built-in assistant keys into DSH nor resolves model key environment variables for it.
 
 ## Language support
 
@@ -240,10 +241,10 @@ The Quick Look test verifies inline rendering, hiding and restoring the preview 
 
 ## macOS packaging and installation
 
-`make bundle` prepares the pinned language servers (`make lsp-runtime`) and Pi runtime (`make pi-runtime`). Pi 0.81.1 and Node 24.15.0 use `packaging/pi/package-lock.json` and official Node SHA-256 checksums. The app includes dependencies and licenses in `Resources/pi`. It uses the bundled runtime even if older settings specify an external Pi path. No global Pi, npm, Node, or first-launch engine download is needed.
+`make bundle` runs `make lsp-runtime` to prepare the language servers and Node 24.15.0 in `Resources/lsp`. The build uses `packaging/lsp/package-lock.json` and verifies the Node archive against its pinned SHA-256 checksum.
 
 `make bundle-intel` produces `bin/omnicode-macOS-x86_64.dmg`. Apple Silicon builds produce `bin/omnicode-macOS-arm64.dmg`. Separate `bin/macos-x86_64/` and `bin/macos-arm64/` directories keep target-specific binaries and dependencies apart. Packaging verifies downloads and Mach-O architectures for Node, gopls, and the review runtime. Cross-building requires no Rosetta.
 
-Packaging creates a fresh bundle, signs the app and native dependencies locally, and tests Pi startup with a minimal PATH on native builds. It mounts the DMG to verify signatures, the icon, runtimes, and the Applications shortcut.
+Packaging creates a fresh bundle, signs the app and native dependencies locally, and tests Pyright startup with a minimal PATH on native builds. It mounts the DMG to verify signatures, the icon, runtimes, and the Applications shortcut.
 
 To install, open the DMG and drag `omnicode.app` onto **Applications**. Save your work and quit the app before replacing `/Applications/omnicode.app`.

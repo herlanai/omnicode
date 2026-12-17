@@ -121,9 +121,9 @@ Excel 使用纯 Go 的 [Excelize](https://xuri.me/excelize/en/) 解析。表格�
 
 左下角齿轮、系统状态栏菜单或 `⌘ ,` 打开主窗口内的设置页面。支持跟随系统/浅色/深色主题、界面与编辑器字体、界面/编辑器/终端字号；修改即时生效并自动保存到本地 SQLite。
 
-内置 pi-coding-agent、CodeBuddy CLI、DSH 三个配置入口，可选择默认引擎并记录各自的 CLI 路径。Pi 和 Node 已随 omnicode 安装包内置，只需配置模型 API Key；CodeBuddy CLI 与 DSH 需自行安装并配置凭据。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。pi 模型支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址、协议和API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
+支持内置 omnicode 助手、Codex、CodeBuddy CLI 和 DSH。内置助手使用下方的模型和 API Key，外部 CLI 需自行安装并登录。可在对话框选择 Codex 模型和推理强度。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。内置助手支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址和 API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
 
-参考 [pi 模型文档](https://pi.dev/docs/latest/models)、[CodeBuddy CLI](https://www.codebuddy.cn/cli/)、[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)。
+参考 [CodeBuddy CLI](https://www.codebuddy.cn/cli/)、[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)。
 
 原生 PPTX 预览回归检查（macOS 图形会话）：`OMNICODE_PPTX_NATIVE_TEST=/absolute/path/to/fixture.pptx go test -run ^TestQuickLookNativePreview$ -count=1`。测试检查内嵌原版视图、切换标签的隐藏与恢复、关闭标签的释放，并将原生视图渲染写入 `artifacts/pptx-inline-preview.png`。
 
@@ -133,7 +133,7 @@ Excel 使用纯 Go 的 [Excelize](https://xuri.me/excelize/en/) 解析。表格�
 
 输入区的加号可附加当前项目已打开文件的内容，包括未保存的编辑；可预览、移除，随草稿保存。附件固定为添加时的快照，再次添加同一文件会更新快照。最多 12 个附件，每个 64 KiB、合计 256 KiB。原有选区提问及权限规则保持不变。AI 差异窗口可选择具体变更段，填写意见并加入原会话草稿，携带修改前后代码及位置；不会自动发送或处理审批。功能对照与实现范围见 [Orca AI 工作流改进](docs/orca-ai-improvements.md)。
 
-右侧 AI 面板支持多轮对话、Markdown 回复、停止任务、新建会话和隐藏面板。Pi 使用配置的默认模型和 API Key；临时模型配置隔离在应用创建的目录中，不修改用户的 Pi 配置。CodeBuddy 使用其自己的登录与模型设置，并在每次调用中临时授权当前项目的文件读写，DSH 使用 headless profile，并通过本次任务的临时 patch 启用其凭据存储与账号服务，读取桌面 profile 中的 DeepSeek 默认模型选择；不直接启动被桌面端独占的 desktop profile。每个请求通过参数数组传给 CLI，不经过 shell 拼接；前八条历史消息作为上下文传入，完整消息与草稿保存到本地 SQLite，按项目恢复最近会话，历史图标可切换最近 100 个会话（不会删除更早的数据）。
+右侧 AI 面板支持多轮对话、Markdown 回复、停止任务、新建会话和隐藏面板。CodeBuddy 使用其自己的登录与模型设置，并在每次调用中临时授权当前项目的文件读写，DSH 使用 headless profile，并通过本次任务的临时 patch 启用其凭据存储与账号服务，读取桌面 profile 中的 DeepSeek 默认模型选择；不直接启动被桌面端独占的 desktop profile。每个请求通过参数数组传给 CLI，不经过 shell 拼接；前八条历史消息作为上下文传入，完整消息与草稿保存到本地 SQLite，按项目恢复最近会话，历史图标可切换最近 100 个会话（不会删除更早的数据）。
 
 AI 可以按用户发送的任务操作项目文件和调用 CLI 所支持的工具；omnicode 不设置跳过权限检查的参数。停止会终止当前引擎进程组，已完成的修改不会回滚。任务结束后刷新文件树和未修改的已打开文本文件，正在手动编辑的缓冲区仍保留并使用原有保存冲突检查。切换项目后需新建会话，避免任务在旧项目执行。服务商模型 ID、凭据及 CLI 版本需有效。CodeBuddy 已通过实际创建并读取测试文件的验证。
 
@@ -141,7 +141,7 @@ AI 对话与项目记录共用 `os.UserConfigDir()/omnicode/cache.sqlite`（macO
 
 CodeBuddy 非交互权限：使用 `--permission-mode dontAsk` 和进程级 `--settings`，按项目的真实绝对路径添加 `Read` / `Write` / `Edit` 规则，并允许 Glob、Grep 和少量固定的查看命令（pwd、ls、ls -la、git status、git status --short、git diff、git diff --stat）。不添加裸 Bash/Write/Edit 全局授权、不使用 bypassPermissions，也不修改磁盘上的 CodeBuddy 配置。项目以外的操作、受保护路径和已有 deny 规则仍由 CodeBuddy 权限系统决定；该策略不是操作系统级沙箱。真实调用回归测试：`OMNICODE_CODEBUDDY_WRITE_TEST=1 go test -run ^TestCodeBuddyLiveWorkspaceWrite$ -count=1`，会调用已配置的服务，在临时目录创建和读取一个验证文件。
 
-DSH 使用自身的凭据配置，omnicode 不向其注入设置里的 API Key，也不为其解析模型配置的密钥环境变量。omnicode 模型配置中的 API Key 仅供 Pi 使用；Pi 的旧版环境变量配置保留兼容读取。设置里的 API Key 默认遮罩显示，自动保存在当前用户专用的本地 SQLite 设置中（目录 0700、数据库 0600，未加密）；不写入临时模型配置、命令行参数或对话记录。旧版环境变量配置继续作为兼容回退，新配置无需设置环境变量。
+DSH 使用自身的凭据配置，omnicode 不向其注入设置里的 API Key，也不为其解析模型配置的密钥环境变量。omnicode 模型配置中的 API Key 仅供内置助手使用。设置里的 API Key 默认遮罩显示，自动保存在当前用户专用的本地 SQLite 设置中（目录 0700、数据库 0600，未加密）；不写入临时模型配置、命令行参数或对话记录。旧版环境变量配置继续作为兼容回退，新配置无需设置环境变量。
 
 DSH 集成依据 [内置命令运行时](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#bundled-command-runtime)。headless 默认禁用 credentials、authorization 和 deepseek-account；omnicode 的临时覆盖仅启用这三个服务，并从 `$DSH_HOME/profiles/desktop/cordis.patch.yml` 读取 DeepSeek 官方或账号模型选择。未找到桌面配置时保留 headless 默认模型。不会复制 Key、覆盖 DSH 全局配置或启动 Desktop 独占 profile。临时 patch 随任务结束清理。
 
@@ -151,9 +151,9 @@ AI 文件修改默认使用“修改前审批”（设置 → AI 引擎 → 文�
 
 “完全控制”直接在原项目运行，不再等待 omnicode 文件审批，仍显示观察到的文件变更与差异。引擎自身的权限规则继续生效。观察范围是任务期间的工作区变化，包含这期间用户或其他程序的修改，不将其误认为精确的工具调用事件。两种模式均略过 .git、node_modules、vendor、.idea、bin、artifacts、.venv；原始版本保存在本机临时目录，按文件流式复制与校验，审批副本会重建指向已复制内容的项目内符号链接，跳过外部、失效或目标未复制的链接。审批只追踪普通文件的变化；遇到其他特殊文件会拒绝启动。空目录变更不在审批范围内。审批副本中的构建命令可能因依赖目录未复制而不可用。当前仅 macOS 支持隔离审批，不支持的平台明确拒绝该模式，不降级为直接写入。
 
-内置 Pi 固定为 0.81.1，Node 固定为 24.15.0。`make pi-runtime` 根据 `packaging/pi/package-lock.json` 和 Node 官方 SHA-256 准备运行时，`make bundle` 自动执行此步骤并将运行时、依赖与许可证放入应用 Resources/pi。成品无需全局 Pi、npm 或 Node，也不在首次运行时下载引擎。打包对原生依赖签名，并在本机架构打包时以最小 PATH 验证 Pi 启动。安装版始终使用包内运行时，忽略旧设置遗留的外部 Pi 路径。
+`make bundle` 自动执行 `make lsp-runtime`，根据 `packaging/lsp/package-lock.json` 准备语言服务，并按 SHA-256 校验 Node 24.15.0。语言服务、Node 和许可证位于应用的 `Resources/lsp` 目录。
 
-Pi 和 CodeBuddy CLI 使用 JSON 事件流（CodeBuddy 需支持 `--output-format stream-json --include-partial-messages`）：回复文本增量立即渲染，工具开始/完成/失败单独展示简洁进度，思考阶段显示状态。消息结束事件仅作兜底，不重复追加已流式显示的文本；JSON 模式的模型错误也会显示为任务失败。工具参数中的命令正文与原始工具输出不自动展示。
+Codex 和 CodeBuddy CLI 使用 JSON 事件流（CodeBuddy 需支持 `--output-format stream-json --include-partial-messages`）：回复文本增量立即渲染，工具开始/完成/失败单独展示简洁进度，思考阶段显示状态。消息结束事件仅作兜底，不重复追加已流式显示的文本；JSON 模式的模型错误也会显示为任务失败。工具参数中的命令正文与原始工具输出不自动展示。
 
 HTML/HTM 文件右键选择“预览”，在应用内打开使用系统 WebView 的网页预览窗口，支持本地 CSS、JavaScript、图片及项目根目录相对路径。刷新图标先保存已编辑的项目文件，再绕过缓存刷新页面。预览仅监听 127.0.0.1，关闭窗口即停止服务；不提供目录列表、隐藏文件或指向项目外的符号链接。页面不获得应用原生桥接权限。此预览为静态文件服务，不替代 Vite、Next.js 等开发服务器。
 

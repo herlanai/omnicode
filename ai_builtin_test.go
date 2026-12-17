@@ -89,3 +89,52 @@ func TestBuiltinReadOnlyAndConfinement(t *testing.T) {
 		}
 	}
 }
+
+func TestRetiredAgentQueueRunsWithBuiltin(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer configured-key" {
+			t.Error("missing current credentials")
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"done\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	a := newApp(t.TempDir())
+	store, err := openProjectStore(filepath.Join(t.TempDir(), "cache.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.db.Close()
+	a.projects = store
+	a.prefs = defaultPreferences()
+	a.prefs.Engine = codexEngine
+	a.prefs.Models[0].BaseURL = server.URL
+	a.prefs.Models[0].APIKey = "configured-key"
+	req := aiQueuedRequest{ID: "first", Root: a.root, Task: "first", Config: aiQueueConfig{Engine: legacyPiEngine, Access: a.prefs.AIAccess, Models: []modelProfile{{API: "unsupported"}}}}
+	second := req
+	second.ID = "second"
+	second.Task = "second"
+	other := req
+	other.ID = "other"
+	other.Config.Engine = codexEngine
+	chat := storedAIChat{Engine: legacyPiEngine, Running: true, Queue: []aiQueuedRequest{req, second, other}, Draft: "draft"}
+	if err := store.saveAIChat("old", a.root, "old", chat); err != nil {
+		t.Fatal(err)
+	}
+	a.restoreLatestAI()
+	if !a.ai.running {
+		t.Fatalf("not running: %s %s", a.ai.err, a.ai.storageErr)
+	}
+	waitStartupDone(t, a)
+	if a.ai.err != "" || len(a.ai.messages) != 4 || a.ai.messages[3].text != "done" || a.ai.draft != "draft" || len(a.ai.queue.Items) != 1 || !a.ai.queue.Paused || a.ai.queue.Items[0].Config.Engine != codexEngine {
+		t.Fatalf("error %q messages %+v queue %+v", a.ai.err, a.ai.messages, a.ai.queue)
+	}
+	chat.QueuePaused = true
+	if err := store.saveAIChat("paused", a.root, "paused", chat); err != nil {
+		t.Fatal(err)
+	}
+	a.openHistoryEntry("paused")
+	if a.ai.running || !a.ai.queue.Paused || len(a.ai.queue.Items) != 3 {
+		t.Fatal("explicit pause lost")
+	}
+}

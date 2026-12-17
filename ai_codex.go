@@ -54,7 +54,7 @@ func (m codexModel) supports(v string) bool {
 }
 func profileID(m modelProfile) string { return m.Provider + "/" + m.Model + " · " + m.Name }
 func (p *preferences) applyProfile() {
-	if p.choice.Model == "" || (p.Engine != builtinEngine && p.Engine != "pi-coding-agent") {
+	if p.choice.Model == "" || p.Engine != builtinEngine {
 		return
 	}
 	p.DefaultModel = -1
@@ -67,7 +67,7 @@ func (p *preferences) applyProfile() {
 }
 
 func (a *app) aiModelControls(c *ui.Context, p *aiSession, engine string) {
-	if engine != codexEngine && engine != builtinEngine && engine != "pi-coding-agent" {
+	if engine != codexEngine && engine != builtinEngine {
 		return
 	}
 	var current codexModel

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"omnicode/internal/ui"
 )
@@ -45,33 +47,6 @@ func TestPreferencesRoundTrip(t *testing.T) {
 	b, _ := json.Marshal(got)
 	if string(a) != string(b) {
 		t.Fatalf("settings changed on reopen: %s", b)
-	}
-}
-func TestPiModelExport(t *testing.T) {
-	m := defaultPreferences().Models[0]
-	m.BaseURL = ""
-	if _, err := piModelJSON(m); err == nil {
-		t.Fatal("missing endpoint accepted")
-	}
-	m.BaseURL = "https://api.example.com/v1"
-	b, err := piModelJSON(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var v struct {
-		Providers map[string]struct {
-			APIKey string `json:"apiKey"`
-		}
-	}
-	if err = json.Unmarshal(b, &v); err != nil {
-		t.Fatal(err)
-	}
-	if v.Providers["deepseek"].APIKey != "$DEEPSEEK_API_KEY" {
-		t.Fatalf("wrong environment reference: %s", b)
-	}
-	m.KeyEnv = "!cat secret"
-	if _, err = piModelJSON(m); err == nil {
-		t.Fatal("command key accepted")
 	}
 }
 func TestSettingsNativeLayout(t *testing.T) {
@@ -203,5 +178,69 @@ func TestThemeSelectionAppliesAndPersistsBetweenFrames(t *testing.T) {
 			t.Fatalf("%s not persisted: %s, %v", choice, saved.Theme, err)
 		}
 		current = choice
+	}
+}
+
+func TestRetiredEngineMigration(t *testing.T) {
+	root := t.TempDir()
+	s, err := openProjectStore(filepath.Join(root, "cache.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	if _, err = s.settings(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err = s.db.Execute(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)`, `{"Engine":"pi-coding-agent","Theme":"深色"}`); err != nil {
+		t.Fatal(err)
+	}
+	prefs, err := s.settings()
+	if err != nil || prefs.Engine != builtinEngine || prefs.Theme != "深色" {
+		t.Fatalf("settings migration failed: %v", err)
+	}
+	session := &aiSession{draft: "pending task", engine: legacyPiEngine}
+	request, err := captureAIQueuedRequest(session, root, nil, prefs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.applyStoredChat(root, "old", storedAIChat{Engine: legacyPiEngine, Draft: "unsent", Queue: []aiQueuedRequest{request}})
+	if session.engine != builtinEngine || session.draft != "unsent" || !session.queue.Paused || len(session.queue.Items) != 1 || session.queue.Items[0].Config.Engine != builtinEngine || session.queue.Items[0].Task != "pending task" {
+		t.Fatal("restored task must remain paused with its original text")
+	}
+	if err = s.initSchedules(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Execute(ctx, `INSERT INTO scheduled_tasks(workspace,name,prompt,engine,cadence,clock,due) VALUES(?,?,?,?,?,?,?)`, root, "old", "review", legacyPiEngine, "每天", "09:00", 123); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.initSchedules(); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.db.Query(ctx, `SELECT due,engine,prompt FROM scheduled_tasks`)
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != int64(123) || rows.Values[0][1] != builtinEngine || rows.Values[0][2] != "review" {
+		t.Fatalf("schedule migration failed: %v", err)
+	}
+
+	before := time.Now().Unix()
+	if _, err = s.db.Execute(ctx, `INSERT INTO scheduled_tasks(workspace,name,prompt,engine,cadence,clock,due,result) VALUES('a','marked','run',?,'每天','09:00',0,?),('b','paused','wait',?,'每天','09:00',0,'')`, builtinEngine, "原引擎已移除，请确认引擎后再启用", legacyPiEngine); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.initSchedules(); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = s.db.Query(ctx, `SELECT due,engine,result FROM scheduled_tasks WHERE name IN ('marked','paused') ORDER BY name`)
+	if err != nil || len(rows.Values) != 2 || rows.Values[0][0].(int64) <= before || rows.Values[0][2] != "" || rows.Values[1][0] != int64(0) || rows.Values[1][1] != builtinEngine {
+		t.Fatalf("unexpected schedule recovery: %v %v", rows, err)
+	}
+	if _, err = s.db.Execute(ctx, `UPDATE scheduled_tasks SET due=0 WHERE name='marked'`); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.initSchedules(); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = s.db.Query(ctx, `SELECT due FROM scheduled_tasks WHERE name='marked'`)
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != int64(0) {
+		t.Fatal("manual pause lost on restart")
 	}
 }

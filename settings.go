@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"regexp"
 	"strings"
 
@@ -26,6 +25,8 @@ type modelProfile struct {
 
 var aiAccessModes = []string{"修改前审批", "完全控制"}
 
+const legacyPiEngine = "pi-coding-agent"
+
 type preferences struct {
 	AutoCodeReview bool
 	VimMode        bool
@@ -39,7 +40,6 @@ type preferences struct {
 	Engine         string
 	CodexPath      string
 	choice         aiChoice
-	PiPath         string
 	BuddyPath      string
 	DSHPath        string
 	DefaultModel   int
@@ -47,7 +47,7 @@ type preferences struct {
 }
 
 func defaultPreferences() preferences {
-	return preferences{AIAccess: "修改前审批", Theme: "跟随系统", FontSize: 13, EditorFont: "monospace", EditorSize: 13, TerminalSize: 13, Engine: builtinEngine, CodexPath: "codex", PiPath: "pi", BuddyPath: "codebuddy", DSHPath: "dsh", Models: []modelProfile{
+	return preferences{AIAccess: "修改前审批", Theme: "跟随系统", FontSize: 13, EditorFont: "monospace", EditorSize: 13, TerminalSize: 13, Engine: builtinEngine, CodexPath: "codex", BuddyPath: "codebuddy", DSHPath: "dsh", Models: []modelProfile{
 		{Name: "deepseek-flash", Provider: "deepseek", Model: "deepseek-flash", BaseURL: "https://api.deepseek.com", API: "openai-completions", KeyEnv: "DEEPSEEK_API_KEY"},
 		{Name: "glm-5.3", Provider: "glm", Model: "glm-5.3", API: "openai-completions", KeyEnv: "GLM_API_KEY"},
 	}}
@@ -64,7 +64,7 @@ func (p preferences) validate() error {
 			return fmt.Errorf("字号范围为 10–32")
 		}
 	}
-	if p.Engine != codexEngine && p.Engine != builtinEngine && p.Engine != "pi-coding-agent" && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
+	if p.Engine != codexEngine && p.Engine != builtinEngine && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
 		return fmt.Errorf("无效引擎")
 	}
 	if len(p.Models) == 0 || p.DefaultModel < 0 || p.DefaultModel >= len(p.Models) {
@@ -86,7 +86,7 @@ func (s *projectStore) settings() (preferences, error) {
 		err = json.Unmarshal([]byte(rows.Values[0][0].(string)), &p)
 	}
 	if err == nil {
-		if p.Engine == "Omnicode" {
+		if p.Engine == "Omnicode" || p.Engine == legacyPiEngine {
 			p.Engine = builtinEngine
 		}
 		err = p.validate()
@@ -285,12 +285,9 @@ func (a *app) engineSettings(c *ui.Context) {
 	p := &a.prefs
 	settingsHeading(c, "sparkles", "AI 引擎", 22)
 	settingsField(c, "默认引擎", func() { forma.Select(c, &p.Engine, aiEngines).FillWidth() })
-	path := &p.PiPath
+	path := &p.BuddyPath
 	if p.Engine == codexEngine {
 		path = &p.CodexPath
-	}
-	if p.Engine == "CodeBuddy CLI" {
-		path = &p.BuddyPath
 	}
 	if p.Engine == "DSH" {
 		path = &p.DSHPath
@@ -303,8 +300,6 @@ func (a *app) engineSettings(c *ui.Context) {
 	})
 	if p.Engine == builtinEngine {
 		muted(c, "内置 DSH-Go 助手使用下方默认模型及 API Key，支持 DeepSeek 和兼容接口。")
-	} else if p.Engine == "pi-coding-agent" {
-		muted(c, "Pi 已内置，填写模型 API Key 即可使用。")
 	} else {
 		settingsField(c, "CLI 路径", func() { forma.Input(c, path).FillWidth() })
 		if p.Engine == codexEngine {
@@ -356,32 +351,9 @@ func (a *app) engineSettings(c *ui.Context) {
 	}
 	settingsField(c, "API Key", func() { forma.Input(c, &m.APIKey).Password().FillWidth() })
 	settingsField(c, "API 协议", func() {
-		forma.Select(c, &m.API, []string{"openai-completions", "openai-responses", "anthropic-messages"}).FillWidth()
+		forma.Select(c, &m.API, []string{"openai-completions"}).FillWidth()
 	})
-	muted(c, "请填写服务商实际的模型 ID 和 API 地址。直接填写 API Key，自动保存，仅供 Pi 使用。DSH 使用自身凭据配置。")
+	muted(c, "请填写服务商实际的模型 ID 和 API 地址。直接填写 API Key，自动保存，仅供内置助手使用。外部 CLI 使用各自的凭据。")
 }
 
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-func piModelJSON(m modelProfile) ([]byte, error) { return piModelConfig(m, false) }
-func piModelConfig(m modelProfile, reasoning bool) ([]byte, error) {
-	u, err := url.Parse(m.BaseURL)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
-		return nil, fmt.Errorf("请填写有效的 HTTP(S) API 地址")
-	}
-	if m.Provider == "" || m.Model == "" {
-		return nil, fmt.Errorf("Provider ID 和 Model ID 不能为空")
-	}
-	if m.APIKey != "" {
-		m.KeyEnv = "OMNICODE_MODEL_API_KEY"
-	}
-	if !envName.MatchString(m.KeyEnv) {
-		return nil, fmt.Errorf("请填写 API Key 的环境变量名")
-	}
-	switch m.API {
-	case "openai-completions", "openai-responses", "anthropic-messages":
-	default:
-		return nil, fmt.Errorf("不支持的 API 协议")
-	}
-	return json.MarshalIndent(map[string]any{"providers": map[string]any{m.Provider: map[string]any{"baseUrl": m.BaseURL, "api": m.API, "apiKey": "$" + m.KeyEnv, "models": []any{map[string]any{"id": m.Model, "name": m.Name, "reasoning": reasoning}}}}}, "", "  ")
-}

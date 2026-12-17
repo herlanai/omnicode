@@ -43,7 +43,7 @@ func TestDSHDesktopDiscovery(t *testing.T) {
 
 func TestDetectCLIsPreservesCustomPaths(t *testing.T) {
 	p := defaultPreferences()
-	p.PiPath, p.BuddyPath, p.DSHPath = "/custom/pi", "/custom/codebuddy", "/custom/dsh"
+	p.BuddyPath, p.DSHPath = "/custom/codebuddy", "/custom/dsh"
 	if p.detectCLIs() {
 		t.Fatal("custom paths changed")
 	}
@@ -59,7 +59,7 @@ func TestDetectCLIsFromPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	p := preferences{PiPath: "/custom/pi", BuddyPath: "/custom/buddy", DSHPath: "dsh"}
+	p := preferences{BuddyPath: "/custom/buddy", DSHPath: "dsh"}
 	if !p.detectCLIs() || p.DSHPath != launcher {
 		t.Fatalf("not detected: %q", p.DSHPath)
 	}

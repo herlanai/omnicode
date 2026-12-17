@@ -150,7 +150,7 @@ func (a *app) openScheduledRun(root, id string) {
 		return
 	}
 	a.newAITab()
-	a.ai.applyStoredChat(root, id, chat)
+	a.restoreChatSession(root, id, chat)
 	a.ai.visible = true
 	s.open = false
 }

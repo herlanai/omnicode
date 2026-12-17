@@ -90,21 +90,4 @@ func TestDirectAPIKeyPersistenceAndCommands(t *testing.T) {
 	if strings.Contains(strings.Join(cmd, " "), "direct-test-key") {
 		t.Fatal("secret in arguments")
 	}
-	p.Engine, p.PiPath = "pi-coding-agent", "/bin/echo"
-	dir := t.TempDir()
-	_, env, err = aiCommand(p, "hello", dir, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(strings.Join(env, "\n"), "OMNICODE_MODEL_API_KEY=direct-test-key") {
-		t.Fatal("Pi did not receive direct key")
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "models.json"))
-	if err != nil || strings.Contains(string(data), "direct-test-key") || !strings.Contains(string(data), "$OMNICODE_MODEL_API_KEY") {
-		t.Fatal("unsafe model configuration")
-	}
-	exported, err := piModelJSON(p.Models[0])
-	if err != nil || strings.Contains(string(exported), "direct-test-key") {
-		t.Fatal("export contains secret")
-	}
 }

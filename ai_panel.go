@@ -524,54 +524,10 @@ func aiCommand(p preferences, prompt, configDir, workspace string) ([]string, []
 
 func aiCommandForAccess(p preferences, prompt, configDir, workspace string, readOnly bool) ([]string, []string, error) {
 	var name string
-	var args, env, prefix []string
+	var args, env []string
 	switch p.Engine {
 	case codexEngine:
 		return codexCommand(p, prompt, readOnly)
-	case "pi-coding-agent":
-		var runtimeErr error
-		name, prefix, runtimeErr = piRuntime(p.PiPath)
-		if runtimeErr != nil {
-			return nil, nil, runtimeErr
-		}
-		if p.DefaultModel < 0 || p.DefaultModel >= len(p.Models) {
-			return nil, nil, fmt.Errorf("请选择默认模型")
-		}
-		m := p.Models[p.DefaultModel]
-		b, err := piModelConfig(m, p.choice.Effort != "")
-		if err != nil {
-			return nil, nil, err
-		}
-		key := strings.TrimSpace(m.APIKey)
-		keyEnv := m.KeyEnv
-		if key != "" {
-			keyEnv = "OMNICODE_MODEL_API_KEY"
-		} else {
-			key = configuredKey(m.KeyEnv)
-		}
-		if key == "" {
-			return nil, nil, fmt.Errorf("请在设置 → AI 引擎中填写此模型的 API Key")
-		}
-		if err = os.MkdirAll(configDir, 0700); err != nil {
-			return nil, nil, err
-		}
-		if err = os.WriteFile(filepath.Join(configDir, "models.json"), b, 0600); err != nil {
-			return nil, nil, err
-		}
-		env = append(env, "PI_CODING_AGENT_DIR="+configDir, "OMNICODE_PI_EVENT_STREAM=1")
-		if os.Getenv(keyEnv) != key {
-			env = append(env, keyEnv+"="+key)
-		}
-		args = []string{"--print", "--mode", "json", "--no-session", "--provider", m.Provider, "--model", m.Model, "omnicode task:\n" + prompt}
-		if p.choice.Effort != "" {
-			if !validEffort(p.choice.Effort) {
-				return nil, nil, fmt.Errorf("无效推理强度")
-			}
-			args = append([]string{"--thinking", p.choice.Effort}, args...)
-		}
-		if len(prefix) > 0 {
-			env = append(env, "PATH="+filepath.Dir(name)+string(os.PathListSeparator)+os.Getenv("PATH"))
-		}
 	case "CodeBuddy CLI":
 		env = append(env, "OMNICODE_CODEBUDDY_EVENT_STREAM=1")
 		name = p.BuddyPath
@@ -595,7 +551,7 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 	if err != nil {
 		return nil, nil, err
 	}
-	return append(append([]string{executable}, prefix...), args...), env, nil
+	return append([]string{executable}, args...), env, nil
 }
 func (a *app) sendAI() {
 	p := a.ai.aiSession
@@ -736,8 +692,8 @@ func runAI(ctx context.Context, command, env []string, root string, events chan<
 			cmd.Args[len(cmd.Args)-1] = "-"
 			break
 		}
-		if value == "OMNICODE_PI_EVENT_STREAM=1" || value == "OMNICODE_CODEBUDDY_EVENT_STREAM=1" {
-			stream = &aiEventStream{ctx: ctx, events: events, buddy: value == "OMNICODE_CODEBUDDY_EVENT_STREAM=1"}
+		if value == "OMNICODE_CODEBUDDY_EVENT_STREAM=1" {
+			stream = &aiEventStream{ctx: ctx, events: events}
 			cmd.Stdout = stream
 			break
 		}

@@ -40,7 +40,6 @@ type aiQueueConfig struct {
 	Engine       string         `json:"engine"`
 	Access       string         `json:"access"`
 	AutoReview   bool           `json:"autoReview"`
-	PiPath       string         `json:"piPath,omitempty"`
 	BuddyPath    string         `json:"buddyPath,omitempty"`
 	DSHPath      string         `json:"dshPath,omitempty"`
 	DefaultModel int            `json:"defaultModel"`
@@ -48,6 +47,7 @@ type aiQueueConfig struct {
 }
 type aiTaskQueue struct {
 	EditingID, EditDraft string
+	resumeManually       map[string]bool
 	Items                []aiQueuedRequest
 	Paused               bool
 	Reason               string
@@ -74,11 +74,18 @@ func (q *aiTaskQueue) snapshot() []aiQueuedRequest {
 }
 func (q *aiTaskQueue) restore(items []aiQueuedRequest) {
 	q.Items = nil
+	q.resumeManually = nil
 	q.EditingID, q.EditDraft = "", ""
 	seen := map[string]bool{}
 	for _, r := range items {
 		if len(q.Items) >= maxAIQueuedTasks {
 			break
+		}
+		if r.Config.Engine == legacyPiEngine {
+			r.Config.Engine = builtinEngine
+			r.Config.Choice = aiChoice{}
+			// A retired provider snapshot may use an incompatible protocol.
+			r.Config.Models, r.Config.DefaultModel = nil, 0
 		}
 		if r.validate() == nil && !seen[r.ID] {
 			seen[r.ID] = true
@@ -161,7 +168,7 @@ func captureAIQueuedRequest(p *aiSession, root string, active *document, prefs p
 	prefs.Engine = engine
 	prefs.choice = p.choice
 	prefs.applyProfile()
-	config := aiQueueConfig{p.choice, engine, prefs.AIAccess, prefs.AutoCodeReview, prefs.PiPath, prefs.BuddyPath, prefs.DSHPath, prefs.DefaultModel, append([]modelProfile(nil), prefs.Models...)}
+	config := aiQueueConfig{p.choice, engine, prefs.AIAccess, prefs.AutoCodeReview, prefs.BuddyPath, prefs.DSHPath, prefs.DefaultModel, append([]modelProfile(nil), prefs.Models...)}
 	const marker = "\nCurrent user request:\n"
 	if p.selection != nil {
 		active = nil
@@ -186,8 +193,11 @@ func (r aiQueuedRequest) preferences(current preferences) preferences {
 	if current.AIAccess != "完全控制" {
 		out.AIAccess = current.AIAccess
 	}
-	out.PiPath, out.BuddyPath, out.DSHPath = c.PiPath, c.BuddyPath, c.DSHPath
+	out.BuddyPath, out.DSHPath = c.BuddyPath, c.DSHPath
 	out.choice = c.Choice
+	if c.Engine == builtinEngine && len(c.Models) == 0 {
+		return out
+	}
 	out.DefaultModel = c.DefaultModel
 	out.Models = append([]modelProfile(nil), c.Models...)
 	for i := range out.Models {
@@ -233,7 +243,16 @@ func (a *app) continueAIQueue(p *aiSession, explicit bool) bool {
 	if p.queue.EditingID != "" || p.running || p.pending() || a.git.mutating || len(p.queue.Items) == 0 || (!explicit && p.queue.Paused) {
 		return false
 	}
+	if explicit {
+		p.queue.resumeManually = nil
+	}
 	request := cloneAIQueuedRequest(p.queue.Items[0])
+	if p.queue.resumeManually[request.ID] {
+		p.queue.pause("恢复的待处理任务需要手动继续")
+		p.dirty = true
+		a.saveAISession(p, true)
+		return false
+	}
 	if err := request.validate(); err != nil {
 		p.queue.pause("任务附件无效，请编辑或移除任务")
 		p.err = err.Error()
@@ -354,7 +373,7 @@ func (r aiQueuedRequest) validate() error {
 			return errors.New("排队任务选区无效")
 		}
 	}
-	if r.Config.Engine != codexEngine && r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "pi-coding-agent" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
+	if r.Config.Engine != codexEngine && r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
 		return errors.New("排队任务引擎无效")
 	}
 	if r.Config.Access != "修改前审批" && r.Config.Access != "完全控制" {

@@ -29,17 +29,10 @@ ditto "$omnigo_module/omniui/icon/licenses" "$app/Contents/Resources/licenses/ic
 ditto "$omnigo_module/omniui/icon/lucide/LICENSE" "$app/Contents/Resources/licenses/Lucide-LICENSE"
 ditto "$omnigo_module/omniui/plugins/markdown/LICENSE.goldmark" "$app/Contents/Resources/licenses/goldmark-LICENSE"
 python3 scripts/prepare-native.py "$go_arch" "$app/Contents/Resources"
-ditto "$build_dir/pi-runtime" "$app/Contents/Resources/pi"
 codesign --force --sign - "$app/Contents/Resources/open-code-review/opencodereview"
 ditto "$build_dir/lsp-runtime" "$app/Contents/Resources/lsp"
 codesign --force --sign - "$app/Contents/Resources/lsp/bin/gopls"
-# Seal every bundled native executable/library, including optional npm addons.
-find "$app/Contents/Resources/pi" -type f \( -perm -111 -o -name '*.node' -o -name '*.dylib' \) -print0 | while IFS= read -r -d '' file; do
-  if file -b "$file" | grep -q "Mach-O"; then codesign --force --sign - "$file"; fi
-done
-if [[ "$arch" = "$(uname -m)" ]]; then
-  env PATH=/usr/bin:/bin "$app/Contents/Resources/pi/bin/node" "$app/Contents/Resources/pi/node_modules/@earendil-works/pi-coding-agent/dist/cli.js" --version
-fi
+codesign --force --sign - "$app/Contents/Resources/lsp/bin/node"
 # Sign nested native code before sealing the complete bundle with a local signature.
 for library in "$app/Contents/Resources/"*.dylib; do
   codesign --force --sign - "$library"
@@ -52,12 +45,9 @@ if [[ -d "$build_dir/omnicode.app" ]]; then chmod -R u+w "$build_dir/omnicode.ap
 rm -rf "$build_dir/omnicode.app"
 mv "$app" "$build_dir/omnicode.app"
 app="$build_dir/omnicode.app"
-for binary in "$app/Contents/MacOS/omnicode" "$app/Contents/Resources/"*.dylib "$app/Contents/Resources/pi/bin/node" "$app/Contents/Resources/lsp/bin/gopls" "$app/Contents/Resources/open-code-review/opencodereview"; do
+for binary in "$app/Contents/MacOS/omnicode" "$app/Contents/Resources/"*.dylib "$app/Contents/Resources/lsp/bin/node" "$app/Contents/Resources/lsp/bin/gopls" "$app/Contents/Resources/open-code-review/opencodereview"; do
   lipo -verify_arch "$arch" "$binary"
 done
-pi_modules="$app/Contents/Resources/pi/node_modules/@earendil-works/pi-coding-agent/node_modules"
-lipo -verify_arch "$arch" "$pi_modules/@earendil-works/pi-tui/native/darwin/prebuilds/darwin-$node_arch/darwin-modifiers.node"
-lipo -verify_arch "$arch" "$pi_modules/@mariozechner/clipboard-darwin-$node_arch/clipboard.darwin-$node_arch.node"
 # Drag-to-install disk image containing the signed application bundle.
 installer="$stage/installer"
 mkdir "$installer"
@@ -94,10 +84,10 @@ codesign --verify --deep --strict "$mount/omnicode.app"
 cmp "$app/Contents/MacOS/omnicode" "$mount/omnicode.app/Contents/MacOS/omnicode"
 cmp bin/omnicode.icns "$mount/omnicode.app/Contents/Resources/omnicodeIcon-v3.icns"
 lipo -verify_arch "$arch" "$mount/omnicode.app/Contents/MacOS/omnicode"
+test ! -e "$mount/omnicode.app/Contents/Resources/pi"
 if [[ "$arch" = "$(uname -m)" ]]; then
-  env PATH=/usr/bin:/bin "$app/Contents/Resources/pi/bin/node" "$app/Contents/Resources/pi/node_modules/@earendil-works/pi-coding-agent/dist/cli.js" --version
   "$app/Contents/Resources/lsp/bin/gopls" version
-  env PATH=/usr/bin:/bin "$mount/omnicode.app/Contents/Resources/pi/bin/node" "$mount/omnicode.app/Contents/Resources/lsp/node_modules/pyright/index.js" --version
+  env PATH=/usr/bin:/bin "$mount/omnicode.app/Contents/Resources/lsp/bin/node" "$mount/omnicode.app/Contents/Resources/lsp/node_modules/pyright/index.js" --version
   test -s "$mount/omnicode.app/Contents/Resources/lsp/node_modules/pyright/langserver.index.js"
   "$app/Contents/Resources/open-code-review/opencodereview" --version
 else

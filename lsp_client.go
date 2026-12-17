@@ -205,7 +205,7 @@ func lspRuntime() (string, string) {
 	dir := filepath.Dir(exe)
 	if filepath.Base(dir) == "MacOS" {
 		res := filepath.Join(dir, "../Resources")
-		return filepath.Join(res, "lsp"), filepath.Join(res, "pi/bin/node")
+		return filepath.Join(res, "lsp"), filepath.Join(res, "lsp/bin/node")
 	}
 	cwd, _ := os.Getwd()
 	arch := runtime.GOARCH
@@ -214,9 +214,9 @@ func lspRuntime() (string, string) {
 	}
 	built := filepath.Join(cwd, "bin", "macos-"+arch)
 	if _, err := os.Stat(filepath.Join(built, "lsp-runtime", ".manifest")); err == nil {
-		return filepath.Join(built, "lsp-runtime"), filepath.Join(built, "pi-runtime/bin/node")
+		return filepath.Join(built, "lsp-runtime"), filepath.Join(built, "lsp-runtime/bin/node")
 	}
-	return filepath.Join(cwd, "bin/lsp-runtime"), filepath.Join(cwd, "bin/pi-runtime/bin/node")
+	return filepath.Join(cwd, "bin/lsp-runtime"), filepath.Join(cwd, "bin/lsp-runtime/bin/node")
 }
 func lspLanguage(path string) (server, language string) {
 	switch strings.ToLower(filepath.Ext(path)) {

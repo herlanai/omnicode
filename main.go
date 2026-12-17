@@ -82,6 +82,7 @@ func main() {
 				a.report(err)
 			} else {
 				a.prefs = p
+				a.restoreLatestAI()
 			}
 			// Start empty unless files or folders were explicitly passed at launch.
 			a.trackWorkspace = true

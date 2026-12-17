@@ -1,4 +1,4 @@
-.PHONY: run build test bundle bundle-intel bundle-all icon pi-runtime lsp-runtime clean
+.PHONY: run build test bundle bundle-intel bundle-all icon lsp-runtime clean
 
 run:
 	bash scripts/go-editor.sh run .
@@ -12,9 +12,6 @@ test:
 
 icon: assets/omnicode-icon.png scripts/build-icon.sh
 	sh scripts/build-icon.sh
-
-pi-runtime:
-	sh scripts/prepare-pi.sh
 
 lsp-runtime:
 	sh scripts/prepare-lsp.sh

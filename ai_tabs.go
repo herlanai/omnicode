@@ -7,7 +7,7 @@ import (
 	"omnicode/internal/ui"
 )
 
-var aiEngines = []string{builtinEngine, codexEngine, "pi-coding-agent", "CodeBuddy CLI", "DSH"}
+var aiEngines = []string{builtinEngine, codexEngine, "CodeBuddy CLI", "DSH"}
 
 // selectedAIEngine is shared by the composer and Git AI actions.
 func (a *app) selectedAIEngine() string {
@@ -19,8 +19,6 @@ func (a *app) selectedAIEngine() string {
 
 func aiEngineLabel(engine string) string {
 	switch engine {
-	case "pi-coding-agent":
-		return "PICoding"
 	case "CodeBuddy CLI":
 		return "CodeBuddy"
 	default:
