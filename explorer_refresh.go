@@ -34,12 +34,32 @@ func mergeExplorerEntries(old, fresh []*entry) ([]*entry, bool) {
 	return fresh, changed
 }
 
-func (a *app) tickExplorer(c *ui.Context) {
+// The native host rasterizes and presents the entire window on every frame.
+// Keep polling on the UI thread, but only request a frame for changed data.
+func (a *app) refreshWorkspace(c *ui.Context) {
+	if a.win == nil {
+		a.tickExplorer()
+		a.tickDocuments(c.Now())
+		return
+	}
+	if a.refreshStarted {
+		return
+	}
+	a.refreshStarted = true
+	a.win.Poll(documentRefreshInterval, func() bool {
+		treeChanged := a.tickExplorer()
+		filesChanged := a.tickDocuments(time.Now())
+		// Catch results published before the native event loop started.
+		return treeChanged || filesChanged || len(a.intelligence.events) > 0
+	})
+}
+
+func (a *app) tickExplorer() (dirty bool) {
 	if len(a.folders) == 0 {
 		return
 	}
 	p := &a.explorerRefresh
-	c.After(500 * time.Millisecond)
+
 	if p.pending != nil {
 		select {
 		case result := <-p.pending:
@@ -48,13 +68,13 @@ func (a *app) tickExplorer(c *ui.Context) {
 				p.next = time.Time{}
 				return
 			}
-			changed := false
+
 			var apply func(string, []*entry) []*entry
 			apply = func(path string, old []*entry) []*entry {
 				if fresh, ok := result.directories[path]; ok {
 					var diff bool
 					old, diff = mergeExplorerEntries(old, fresh)
-					changed = changed || diff
+					dirty = dirty || diff
 				}
 				for _, e := range old {
 					if e.loaded {
@@ -66,7 +86,7 @@ func (a *app) tickExplorer(c *ui.Context) {
 			for _, f := range a.folders {
 				f.entries = apply(f.path, f.entries)
 			}
-			if changed {
+			if dirty {
 				a.index = nil
 				a.fileFilter.resetSearch()
 			}
@@ -104,4 +124,5 @@ func (a *app) tickExplorer(c *ui.Context) {
 		}
 		result <- update
 	}()
+	return
 }

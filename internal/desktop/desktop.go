@@ -191,6 +191,13 @@ func (a *application) watchAppearance() {
 		}
 	}
 }
+
+// PostUI drops background notifications outside a live window session.
+func PostUI(fn func()) {
+	if App.running.Load() {
+		RunOnMain(fn)
+	}
+}
 func RunOnMain(fn func()) {
 	if host.OnUIThread() || App.native == nil {
 		fn()
@@ -261,6 +268,7 @@ func (w *Window) content(s host.WindowServices) host.ContentWindowOptions {
 		HandleKey:          w.runtime.BeforeKey, HandleText: w.runtime.BeforeText, HandlePointer: w.runtime.BeforePointer,
 		Close: w.didClose,
 	}
+	w.configureRenderer(&c)
 	if w.web != nil {
 		c.WebView = &host.WebViewOptions{URL: w.web.url, HTML: "", OnStateReady: func(s *native.WebViewState) { w.web.state = s }, OnReady: func(p host.WebPage) {
 			w.web.native = p
@@ -303,6 +311,36 @@ func (w *Window) scheduleWake(delay time.Duration) {
 		})
 	})
 }
+
+// Poll runs lightweight checks on the UI thread without forcing a paint.
+// Arm only once the main loop accepts dispatches, including for the first
+// window, which is rendered before OnReady. Never queue overlapping checks.
+func (w *Window) Poll(interval time.Duration, changed func() bool) {
+	if !App.running.Load() {
+		App.OnStarted(func() { w.Poll(interval, changed) })
+		return
+	}
+	if w.closed {
+		return
+	}
+	var timer *time.Timer
+	tick := func() {
+		RunOnMain(func() {
+			if w.closed {
+				return
+			}
+			if changed() {
+				w.Invalidate()
+			}
+			if !w.closed {
+				timer.Reset(interval)
+			}
+		})
+	}
+	timer = time.AfterFunc(interval, tick)
+	w.OnClosed(func() { timer.Stop() })
+}
+
 func (w *Window) didClose() {
 	if w.closed {
 		return

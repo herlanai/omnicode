@@ -1,0 +1,105 @@
+--- a/omniui/baseui/element.go
++++ b/omniui/baseui/element.go
+@@ -203,6 +203,7 @@
+ 	onKey                                                         func(KeyEvent) bool
+ 	onSubmit                                                      func()
+ 	onBlur                                                        func()
++	focusInterval                                                 time.Duration
+ 	animated                                                      bool
+ }
+ 
+@@ -240,7 +241,16 @@
+ 	return e
+ }
+ func (e *Element) OnSubmit(fn func()) *Element { e.onSubmit = fn; return e }
+-func (e *Element) Animate(v bool) *Element     { e.animated = v; return e }
++
++// FocusInterval schedules discrete visual updates while the element has focus.
++// Transitions align with multiples of interval on the Painter.Now clock.
++// A nonpositive interval disables these updates.
++func (e *Element) FocusInterval(interval time.Duration) *Element {
++	e.focusInterval = interval
++	return e
++}
++
++func (e *Element) Animate(v bool) *Element { e.animated = v; return e }
+ 
+ // PaintSurface draws after this element's own surface and before its children.
+ // The callback runs on the UI goroutine and must not retain Painter.
+--- a/omniui/baseui/surface.go
++++ b/omniui/baseui/surface.go
+@@ -1497,6 +1497,9 @@
+ 	if now < s.now {
+ 		return errors.New("baseui: animation time cannot move backwards")
+ 	}
++	if interval := s.focusInterval(); interval > 0 && s.now/interval != now/interval {
++		s.touch()
++	}
+ 	s.now = now
+ 	if len(s.selections) > 0 {
+ 		s.pruneSelections()
+@@ -1521,6 +1524,19 @@
+ 	s.syncHover()
+ 	return nil
+ }
++func (s *Surface) focusInterval() time.Duration {
++	if s.inactive || s.theme.ReduceMotion || s.focus == "" {
++		return 0
++	}
++	if i, ok := s.index[s.focus]; ok {
++		item := &s.entries[i]
++		if !item.disabled && item.clip.W > 0 && item.clip.H > 0 {
++			return item.element.focusInterval
++		}
++	}
++	return 0
++}
++
+ func (s *Surface) NeedsAnimation() bool {
+ 	if s.theme.ReduceMotion || s.inactive {
+ 		return false
+--- a/omniui/baseui/hover.go
++++ b/omniui/baseui/hover.go
+@@ -211,6 +211,11 @@
+ 		delay = time.Second / 60
+ 		scheduled = true
+ 	}
++	if interval := s.focusInterval(); interval > 0 {
++		if next := interval - s.now%interval; !scheduled || next < delay {
++			delay, scheduled = next, true
++		}
++	}
+ 	for _, state := range s.hoverStates {
+ 		if state.waiting {
+ 			next := max(time.Duration(0), state.deadline-s.now)
+--- a/omniui/plugins/terminal/view.go
++++ b/omniui/plugins/terminal/view.go
+@@ -42,6 +42,7 @@
+ 	cells := screen.Cells()
+ 	cx, cy, cursor := screen.Cursor()
+ 	cursorShape, cursorBlink := screen.CursorStyle()
++	const blinkInterval = 600 * time.Millisecond
+ 	viewportRows := rows
+ 	var history [][]Cell
+ 	if o.ScrollState != nil && !screen.alternateActive {
+@@ -164,7 +165,7 @@
+ 			cursorColor := foreground
+ 			if !p.Focused() {
+ 				p.Stroke(box, cursorColor, 0, 1)
+-			} else if !cursorBlink || p.Now()%(1200*time.Millisecond) < 600*time.Millisecond {
++			} else if !cursorBlink || p.Now()/blinkInterval%2 == 0 {
+ 				switch cursorShape {
+ 				case CursorUnderline:
+ 					p.Fill(ui.Rect{X: box.X, Y: box.Y + box.H - 2, W: box.W, H: 2}, cursorColor, 0)
+@@ -182,7 +183,10 @@
+ 				}
+ 			}
+ 		}
+-	}).Width(float64(columns) * advance).Height(float64(rows) * height).Role("terminal").Description(screen.Text()).CornerRadius(0).FocusRing(false).Animate(cursor && cursorBlink)
++	}).Width(float64(columns) * advance).Height(float64(rows) * height).Role("terminal").Description(screen.Text()).CornerRadius(0).FocusRing(false)
++	if cursor && cursorBlink && (o.InputBuffer == nil || o.InputBuffer.Composition() == "") {
++		e.FocusInterval(blinkInterval)
++	}
+ 	if o.Selection != nil {
+ 		e.OnPointer(func(ev ui.PointerEvent, r ui.Rect) {
+ 			o.Selection.pointer(ev, r, advance, height, selectionRows(), columns)

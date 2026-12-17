@@ -1,6 +1,6 @@
 #!/bin/bash
-# Temporary backport for omnigo v0.1.16. Remove with the first release
-# containing the linear code renderer. Never write into the module cache.
+# Temporary backports for omnigo v0.1.16 (linear long-line rendering,
+# terminal blink deadlines and GPU size checks). Never write into the module cache.
 set -eu
 command_name=$1
 shift
@@ -19,6 +19,8 @@ trap 'rm -rf "$tmp"' EXIT
 cp -R "$src" "$tmp/omnigo"
 chmod -R u+w "$tmp/omnigo"
 patch -s -F 0 -d "$tmp/omnigo" -p1 < "$(dirname "$0")/omnigo-long-lines.patch"
+patch -s -F 0 -d "$tmp/omnigo" -p1 < "$(dirname "$0")/omnigo-terminal-blink.patch"
+patch -s -F 0 -d "$tmp/omnigo" -p1 < "$(dirname "$0")/omnigo-render-size.patch"
 project=$PWD
 GOTOOLCHAIN=$(go env GOVERSION)
 export GOTOOLCHAIN

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"omnicode/internal/desktop"
 	"omnicode/internal/editor"
-	"omnicode/internal/ui"
 )
 
 type intelligence struct {
@@ -54,6 +54,7 @@ func navigationNotice(method string) string {
 }
 
 type languageWorker struct {
+	notify        func()
 	navigation    *languageJob // UI-owned explicit navigation request
 	requestMu     sync.Mutex
 	requestCancel context.CancelFunc
@@ -105,7 +106,7 @@ func (w *languageWorker) submit(j languageJob) {
 		w.jobs <- j
 	}
 }
-func (a *app) updateIntelligence(c *ui.Context) {
+func (a *app) updateIntelligence() {
 	a.positionAcceptedCompletion()
 	if a.intelligence.root != a.root {
 		a.closeIntelligence()
@@ -125,7 +126,13 @@ func (a *app) updateIntelligence(c *ui.Context) {
 		w := a.intelligence.servers[kind]
 		if w == nil {
 			ctx, cancel := context.WithCancel(context.Background())
-			w = &languageWorker{kind: kind, jobs: make(chan languageJob, 1), cancel: cancel, sent: map[string]languageSnapshot{}}
+			win, events := a.win, a.intelligence.events
+			w = &languageWorker{notify: func() {
+				// One frame drains the whole batch of diagnostics.
+				if len(events) > 0 {
+					win.Invalidate()
+				}
+			}, kind: kind, jobs: make(chan languageJob, 1), cancel: cancel, sent: map[string]languageSnapshot{}}
 			a.intelligence.servers[kind] = w
 			root := a.root
 			if root == "" {
@@ -171,9 +178,6 @@ func (a *app) updateIntelligence(c *ui.Context) {
 		case e := <-a.intelligence.events:
 			a.applyIntelligence(e)
 		default:
-			if len(a.intelligence.servers) > 0 {
-				c.After(80 * time.Millisecond)
-			}
 			return
 		}
 	}
@@ -216,6 +220,9 @@ func (w *languageWorker) run(ctx context.Context, root string, events chan<- int
 		e.worker = w
 		select {
 		case events <- e:
+			if w.notify != nil {
+				desktop.PostUI(w.notify)
+			}
 		case <-ctx.Done():
 		}
 	}

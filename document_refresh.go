@@ -4,8 +4,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"omnicode/internal/ui"
 )
 
 const documentRefreshInterval = 500 * time.Millisecond
@@ -58,14 +56,16 @@ func (fs fileIO) readDocumentUpdates(reads []documentRead) []documentRead {
 	return updates
 }
 
-func (a *app) applyDocumentUpdates(updates []documentRead) {
+func (a *app) applyDocumentUpdates(updates []documentRead) (dirty bool) {
 	for _, r := range updates {
 		for _, d := range a.docs {
 			if d != r.doc || d.path != r.path || d.diskHash != r.hash {
 				continue // Closed, replaced, renamed, or saved while reading.
 			}
 			if d.state.Buffer.Modified() {
-				d.saveError = "文件已被其他程序修改，已保留未保存的编辑 · " + d.name
+				msg := "文件已被其他程序修改，已保留未保存的编辑 · " + d.name
+				dirty = dirty || d.saveError != msg
+				d.saveError = msg
 				continue
 			}
 			if d.state.Buffer.Version() != r.version {
@@ -76,6 +76,7 @@ func (a *app) applyDocumentUpdates(updates []documentRead) {
 			if strings.Contains(r.data, "\r\n") {
 				ending = "\r\n"
 			}
+			dirty = true
 			d.state.Buffer.Set(r.data)
 			d.state.Buffer.SetLineEnding(ending)
 			d.state.Buffer.MarkSaved()
@@ -87,26 +88,23 @@ func (a *app) applyDocumentUpdates(updates []documentRead) {
 			d.saveError = ""
 		}
 	}
+	return
 }
 
-func (a *app) tickDocuments(c *ui.Context) {
+func (a *app) tickDocuments(now time.Time) (dirty bool) {
 	p := &a.documentRefresh
 	if p.pending != nil {
-		c.After(documentRefreshInterval)
 		select {
 		case updates := <-p.pending:
 			p.pending = nil
 			if !a.git.mutating {
-				a.applyDocumentUpdates(updates)
+				dirty = a.applyDocumentUpdates(updates)
 			}
 		default:
 			return
 		}
 	}
-	if a.git.mutating || c.Now().Before(p.next) {
-		if len(a.docs) > 0 {
-			c.After(documentRefreshInterval)
-		}
+	if a.git.mutating || now.Before(p.next) {
 		return
 	}
 	var reads []documentRead
@@ -118,10 +116,11 @@ func (a *app) tickDocuments(c *ui.Context) {
 	if len(reads) == 0 {
 		return
 	}
-	c.After(documentRefreshInterval)
+
 	result := make(chan []documentRead, 1)
 	p.pending = result
-	p.next = c.Now().Add(documentRefreshInterval)
+	p.next = now.Add(documentRefreshInterval)
 	files := p.files
 	go func() { result <- files.readDocumentUpdates(reads) }()
+	return
 }

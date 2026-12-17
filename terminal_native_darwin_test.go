@@ -293,9 +293,24 @@ func TestTerminalNativeWorkspaceInput(t *testing.T) {
 		return nil
 	})
 	command("after-menu")
+	// The PTY reader can finish before the batched output reaches the window.
+	// Compare active and inactive cursors only after the output is painted.
+	wait(func() bool {
+		for _, n := range surface.Accessibility() {
+			if n.Label == "Terminal screen" && strings.Contains(n.Description, "NATIVE_:after-menu") {
+				return true
+			}
+		}
+		return false
+	}, "terminal output did not reach native surface")
 	uiDo(func() error {
 		focused := surface.Focused()
 		window := objc.ID(a.win.NativeHandle())
+		// A test process launched in the background may never become key.
+		// Drive both sides of the native key-window transition explicitly.
+		if window.Send(sel("isKeyWindow")) == 0 {
+			window.Send(sel("becomeKeyWindow"))
+		}
 		active, err := surface.Render()
 		if err != nil {
 			return err
@@ -327,7 +342,7 @@ func TestTerminalNativeWorkspaceInput(t *testing.T) {
 		}
 		window.Send(sel("makeKeyWindow"))
 		if changed == 0 {
-			return fmt.Errorf("native inactive terminal cursor did not change appearance")
+			return fmt.Errorf("native inactive terminal cursor did not change appearance: focus=%q", focused)
 		}
 		return nil
 	})

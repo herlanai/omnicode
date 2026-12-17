@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"omnicode/internal/desktop"
 	"omnicode/internal/forma"
 	"omnicode/internal/terminal"
 	"omnicode/internal/ui"
@@ -58,7 +59,22 @@ func (p *terminalPanel) count() int {
 }
 
 func (a *app) launchShell(dir string) (*terminal.Terminal, error) {
-	return terminal.New(terminal.Options{Dir: dir, Font: terminal.Font{Family: a.prefs.EditorFont, Size: float32(a.prefs.TerminalSize)}})
+	return terminal.New(terminal.Options{Dir: dir, OnOutput: a.shellOutput, Font: terminal.Font{Family: a.prefs.EditorFont, Size: float32(a.prefs.TerminalSize)}})
+}
+
+func (a *app) shellOutput(session *terminal.Terminal) {
+	desktop.PostUI(func() {
+		p := &a.terminal
+		if a.win == nil || !p.visible || p.active == nil || p.showReferences {
+			return
+		}
+		for _, pane := range p.active.panes {
+			if pane.session == session {
+				a.win.Invalidate()
+				return
+			}
+		}
+	})
 }
 
 // An empty direction opens a new tab. A split starts beside its source in the same tab.

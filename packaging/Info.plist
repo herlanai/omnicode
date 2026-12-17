@@ -4,7 +4,7 @@
 <key>CFBundleName</key><string>omnicode</string>
 <key>CFBundleDisplayName</key><string>omnicode</string>
 <key>CFBundleIdentifier</key><string>dev.omnicode.editor</string>
-<key>CFBundleVersion</key><string>98</string>
+<key>CFBundleVersion</key><string>99</string>
 <key>CFBundleIconFile</key><string>omnicodeIcon-v3.icns</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleExecutable</key><string>omnicode</string>

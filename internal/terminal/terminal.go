@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -25,9 +26,10 @@ type Font struct {
 	Size   float32
 }
 type Options struct {
-	Command []string
-	Dir     string
-	Font    Font
+	OnOutput func(*Terminal)
+	Command  []string
+	Dir      string
+	Font     Font
 }
 type SearchStatus struct {
 	Text            string
@@ -84,10 +86,17 @@ func New(o Options) (*Terminal, error) {
 	if t.font.Size <= 0 {
 		t.font.Size = 13
 	}
-	go t.read()
+	go t.read(o.OnOutput)
 	return t, nil
 }
-func (t *Terminal) read() {
+func (t *Terminal) read(onOutput func(*Terminal)) {
+	// Batch PTY bursts without scheduling frames for a silent shell.
+	var pending atomic.Bool
+	notify := func() {
+		if onOutput != nil && pending.CompareAndSwap(false, true) {
+			time.AfterFunc(32*time.Millisecond, func() { pending.Store(false); onOutput(t) })
+		}
+	}
 	buffer := make([]byte, 32<<10)
 	for {
 		n, err := t.session.Read(buffer)
@@ -99,6 +108,7 @@ func (t *Terminal) read() {
 			}
 			replies := t.screen.DrainResponses()
 			t.mu.Unlock()
+			notify()
 			if len(replies) > 0 {
 				t.Send(replies)
 			}
@@ -124,6 +134,7 @@ func (t *Terminal) read() {
 	t.exit = code
 	t.mu.Unlock()
 	close(t.done)
+	notify()
 }
 
 // OSC 7 tracks the shell's reported current directory. Do not execute terminal
@@ -262,7 +273,6 @@ func (t *Terminal) EndSearch() {
 	t.searchBuffer = nil
 }
 func View(c *ui.Context, t *Terminal) ui.Element {
-	c.After(40 * time.Millisecond)
 	element := ui.Native(c, func(id string) *native.Element {
 		t.mu.Lock()
 		defer t.mu.Unlock()
