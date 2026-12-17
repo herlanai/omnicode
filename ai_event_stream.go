@@ -7,13 +7,13 @@ import (
 )
 
 type aiEventStream struct {
-	ctx               context.Context
-	events            chan<- aiEvent
-	codex, completed  bool
-	buddyPartial      bool
-	pending           []byte
-	textSeen, anyText bool
-	failure           error
+	ctx                  context.Context
+	events               chan<- aiEvent
+	pi, codex, completed bool
+	buddyPartial         bool
+	pending              []byte
+	textSeen, anyText    bool
+	failure              error
 }
 
 func (s *aiEventStream) emit(e aiEvent) error {
@@ -71,6 +71,9 @@ func (s *aiEventStream) line(line []byte) error {
 	}
 	if s.codex {
 		return s.codexLine(line)
+	}
+	if s.pi {
+		return s.piLine(line)
 	}
 	return s.buddyLine(line)
 }

@@ -121,7 +121,7 @@ Excel 使用纯 Go 的 [Excelize](https://xuri.me/excelize/en/) 解析。表格�
 
 左下角齿轮、系统状态栏菜单或 `⌘ ,` 打开主窗口内的设置页面。支持跟随系统/浅色/深色主题、界面与编辑器字体、界面/编辑器/终端字号；修改即时生效并自动保存到本地 SQLite。
 
-支持内置 omnicode 助手、Codex、CodeBuddy CLI 和 DSH。内置助手使用下方的模型和 API Key，外部 CLI 需自行安装并登录。可在对话框选择 Codex 模型和推理强度。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。内置助手支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址和 API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
+支持内置 omnicode 助手、Codex、CodeBuddy CLI、DSH 和本地 Pi。检测到可执行的 `pi` 后才会显示 Pi 选项。自定义安装可在 AI 引擎设置中填写绝对路径。Pi 使用本机的模型和登录凭据，安装包不包含 Pi 或其依赖。内置助手使用下方的模型和 API Key，外部 CLI 需自行安装并登录。可在对话框选择 Codex 模型和推理强度。打开设置时自动识别默认 CLI 路径，保留手动指定的路径；DSH 也支持直接识别 /Applications 或 ~/Applications 中 DeepSeek Harness.app 的内置启动器，无需额外注册全局命令。右上角星芒图标打开右侧 AI 对话区，发送任务时启动所选引擎，工作目录绑定当前项目。内置助手支持 deepseek-flash、glm-5.3 模板及自定义模型，可设置默认模型、Provider ID、实际 Model ID、API 地址和 API Key。模板不代表服务商一定提供同名 API，请按实际服务填写。
 
 参考 [CodeBuddy CLI](https://www.codebuddy.cn/cli/)、[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)。
 

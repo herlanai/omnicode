@@ -39,6 +39,7 @@ type preferences struct {
 	AIAccess       string
 	Engine         string
 	CodexPath      string
+	PiPath         string
 	choice         aiChoice
 	BuddyPath      string
 	DSHPath        string
@@ -64,7 +65,7 @@ func (p preferences) validate() error {
 			return fmt.Errorf("字号范围为 10–32")
 		}
 	}
-	if p.Engine != codexEngine && p.Engine != builtinEngine && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
+	if p.Engine != piEngine && p.Engine != codexEngine && p.Engine != builtinEngine && p.Engine != "CodeBuddy CLI" && p.Engine != "DSH" {
 		return fmt.Errorf("无效引擎")
 	}
 	if len(p.Models) == 0 || p.DefaultModel < 0 || p.DefaultModel >= len(p.Models) {
@@ -167,6 +168,7 @@ func (a *app) applyAppearance() {
 	}
 }
 func (a *app) showSettings() {
+	a.piDiscovery = piDiscovery{}
 	a.loadDatabaseConnections()
 	a.database.open = false
 	if a.prefs.detectCLIs() && a.projects != nil {
@@ -284,7 +286,7 @@ func (a *app) appearanceSettings(c *ui.Context) {
 func (a *app) engineSettings(c *ui.Context) {
 	p := &a.prefs
 	settingsHeading(c, "sparkles", "AI 引擎", 22)
-	settingsField(c, "默认引擎", func() { forma.Select(c, &p.Engine, aiEngines).FillWidth() })
+	settingsField(c, "默认引擎", func() { forma.Select(c, &p.Engine, a.availableEngines()).FillWidth() })
 	path := &p.BuddyPath
 	if p.Engine == codexEngine {
 		path = &p.CodexPath
@@ -300,13 +302,21 @@ func (a *app) engineSettings(c *ui.Context) {
 	})
 	if p.Engine == builtinEngine {
 		muted(c, "内置 DSH-Go 助手使用下方默认模型及 API Key，支持 DeepSeek 和兼容接口。")
-	} else {
+	} else if p.Engine != piEngine {
 		settingsField(c, "CLI 路径", func() { forma.Input(c, path).FillWidth() })
 		if p.Engine == codexEngine {
 			muted(c, "使用本机 Codex 登录。模型和推理强度可在对话框中选择。")
 		} else {
 			muted(c, "引擎需单独安装并配置凭据；新发送的任务使用此处设置。")
 		}
+	}
+	settingsField(c, "本地 Pi 路径", func() {
+		forma.Input(c, &p.PiPath, forma.InputOptions{Placeholder: "自动检测 pi，或填写绝对路径"}).FillWidth()
+	})
+	if a.piDiscovery.available {
+		muted(c, "已检测到 Pi，使用本机 Pi 的模型和登录凭据。")
+	} else {
+		muted(c, "未检测到本地 Pi，安装后可选。")
 	}
 	ui.Text(c, "模型配置").Bold().Margin(12, 0, 0, 0)
 	for i := range p.Models {

@@ -135,6 +135,12 @@ func (a *app) scheduleSQL(query string, args ...any) bool {
 	return true
 }
 func (a *app) saveSchedule(t scheduledTask) {
+	if t.engine == piEngine {
+		if _, err := localPi(a.prefs.PiPath); err != nil {
+			a.schedules.err = err.Error()
+			return
+		}
+	}
 	t.name = strings.TrimSpace(t.name)
 	t.prompt = strings.TrimSpace(t.prompt)
 	if t.name == "" || t.prompt == "" {
@@ -207,6 +213,11 @@ func (a *app) tickSchedules(c *ui.Context) {
 	}
 }
 func (a *app) scheduleBlocked(t scheduledTask) string {
+	if t.engine == piEngine {
+		if _, err := localPi(a.prefs.PiPath); err != nil {
+			return err.Error()
+		}
+	}
 	if a.git.mutating {
 		return "请等待当前操作完成，并处理待审批修改"
 	}

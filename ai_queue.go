@@ -247,6 +247,12 @@ func (a *app) continueAIQueue(p *aiSession, explicit bool) bool {
 		p.queue.resumeManually = nil
 	}
 	request := cloneAIQueuedRequest(p.queue.Items[0])
+	if request.Config.Engine == piEngine {
+		if _, err := localPi(a.prefs.PiPath); err != nil {
+			p.queue.pause(err.Error())
+			return false
+		}
+	}
 	if p.queue.resumeManually[request.ID] {
 		p.queue.pause("恢复的待处理任务需要手动继续")
 		p.dirty = true
@@ -373,7 +379,7 @@ func (r aiQueuedRequest) validate() error {
 			return errors.New("排队任务选区无效")
 		}
 	}
-	if r.Config.Engine != codexEngine && r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
+	if r.Config.Engine != piEngine && r.Config.Engine != codexEngine && r.Config.Engine != "CodeBuddy CLI" && r.Config.Engine != "DSH" && r.Config.Engine != builtinEngine {
 		return errors.New("排队任务引擎无效")
 	}
 	if r.Config.Access != "修改前审批" && r.Config.Access != "完全控制" {

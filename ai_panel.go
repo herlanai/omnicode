@@ -330,7 +330,7 @@ func (a *app) aiContent(c *ui.Context) {
 				state.Attachments = append(state.Attachments, forma.PromptAttachment{ID: item.ID, Name: item.Label(), Description: item.Description()})
 			}
 			var models []forma.ModelOption
-			for _, name := range aiEngines {
+			for _, name := range a.availableEngines() {
 				models = append(models, forma.ModelOption{ID: name, Name: aiEngineLabel(name)})
 			}
 			status := forma.PromptReady
@@ -469,6 +469,9 @@ func findCLI(name string) (string, error) {
 	dirs := []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"}
 	nvm, _ := filepath.Glob(filepath.Join(home, ".nvm/versions/node/*/bin"))
 	dirs = append(dirs, nvm...)
+	if name == "pi" {
+		dirs = append(dirs, filepath.Join(home, ".bun/bin"), filepath.Join(home, ".npm-global/bin"), filepath.Join(home, ".volta/bin"), filepath.Join(home, "Library/pnpm"), filepath.Join(home, ".local/share/pnpm"))
+	}
 	if name == "codex" {
 		for _, base := range []string{filepath.Join(home, "Applications"), "/Applications"} {
 			dirs = append(dirs, filepath.Join(base, "Codex.app/Contents/Resources"), filepath.Join(base, "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS"))
@@ -526,6 +529,8 @@ func aiCommandForAccess(p preferences, prompt, configDir, workspace string, read
 	var name string
 	var args, env []string
 	switch p.Engine {
+	case piEngine:
+		return piCommand(p, prompt, readOnly)
 	case codexEngine:
 		return codexCommand(p, prompt, readOnly)
 	case "CodeBuddy CLI":
@@ -594,6 +599,12 @@ func (a *app) sendAIFor(p *aiSession, root string, active *document, autoReview 
 	prefs := a.prefs
 	if p.queuedLaunch != nil {
 		prefs = p.queuedLaunch.preferences(a.prefs)
+	}
+	if p.engine == piEngine || (p.engine == "" && prefs.Engine == piEngine) {
+		if _, err := localPi(prefs.PiPath); err != nil {
+			p.err = err.Error()
+			return
+		}
 	}
 	readOnly := p.selection != nil && !p.selection.EditProject
 	if !readOnly {
@@ -685,6 +696,13 @@ func runAI(ctx context.Context, command, env []string, root string, events chan<
 	cmd.Stdout = aiOutput{ctx, events}
 	var stream *aiEventStream
 	for _, value := range env {
+		if value == piStream {
+			stream = &aiEventStream{ctx: ctx, events: events, pi: true}
+			cmd.Stdout = stream
+			cmd.Stdin = strings.NewReader(cmd.Args[len(cmd.Args)-1])
+			cmd.Args = cmd.Args[:len(cmd.Args)-1]
+			break
+		}
 		if value == codexStream {
 			stream = &aiEventStream{ctx: ctx, events: events, codex: true}
 			cmd.Stdout = stream
@@ -703,12 +721,15 @@ func runAI(ctx context.Context, command, env []string, root string, events chan<
 	cmd.WaitDelay = 2 * time.Second
 	configureAIProcess(cmd)
 	var err error
-	if stream != nil && stream.codex {
+	if stream != nil && (stream.codex || stream.pi) {
 		var diagnostic gitLimitedBuffer
 		cmd.Stderr = &diagnostic
 		err = cmd.Run()
 		if err != nil && stream.failure == nil && len(stream.pending) == 0 && ctx.Err() == nil {
 			if msg := strings.TrimSpace(diagnostic.String()); msg != "" {
+				if stream.pi {
+					return fmt.Errorf("Pi：%.500s", msg)
+				}
 				return fmt.Errorf("Codex：%.500s", msg)
 			}
 		}

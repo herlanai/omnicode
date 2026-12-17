@@ -17,6 +17,8 @@ func sandboxAICommand(command []string, r *aiReview, engine string) ([]string, [
 	}
 	paths := []string{r.Temp}
 	switch engine {
+	case piEngine:
+		paths = append(paths, piAgentDir(home))
 	case codexEngine:
 		paths = append(paths, codexHome())
 	case "DSH":

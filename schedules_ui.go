@@ -78,7 +78,7 @@ func (a *app) scheduleForm(c *ui.Context, t *scheduledTask) {
 	settingsField(c, "执行指令", func() {
 		ui.TextAreaBase(c, &t.prompt).FillWidth().Height(96).Placeholder("希望 AI 在这个项目里完成什么？")
 	})
-	settingsField(c, "AI 助手", func() { forma.Select(c, &t.engine, aiEngines).FillWidth() })
+	settingsField(c, "AI 助手", func() { forma.Select(c, &t.engine, a.availableEngines()).FillWidth() })
 	settingsField(c, "执行频率", func() { forma.Select(c, &t.cadence, cadences).FillWidth() })
 	label := "本地时间"
 	if t.cadence == "每小时" {

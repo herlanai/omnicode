@@ -124,6 +124,7 @@ Open Settings with the lower-left gear, the system status menu, or ⌘ ,. Choose
 Choose a default engine and configure its CLI path. Settings detects common paths and preserves manual overrides. Click the sparkle icon at the top right to open the AI panel. Sending a task starts the selected engine in the current project's working directory.
 
 - **omnicode** uses the configured model and API key with an OpenAI-compatible Chat Completions endpoint.
+- **Pi** appears when a local `pi` executable is detected. Set its absolute path in AI settings for a custom installation. Pi uses its own model and credentials. The installer excludes Pi and its dependencies.
 - **Codex** uses your local CLI login. Select the model and reasoning effort in the chat panel.
 - **[CodeBuddy CLI](https://www.codebuddy.cn/cli/)** requires a separate installation and uses its own login and model settings.
 - **[DSH](https://deepseek-harness.github.io/deepseek-harness/guide/quickstart)** requires its own installation and credentials. omnicode can launch DeepSeek Harness.app directly from `/Applications` or `~/Applications` without a global command.

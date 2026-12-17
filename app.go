@@ -15,6 +15,7 @@ import (
 )
 
 type app struct {
+	piDiscovery                piDiscovery
 	store                      documentStore
 	opening                    []*fileOpen
 	database                   databasePanel

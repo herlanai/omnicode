@@ -67,7 +67,7 @@ func (p *preferences) applyProfile() {
 }
 
 func (a *app) aiModelControls(c *ui.Context, p *aiSession, engine string) {
-	if engine != codexEngine && engine != builtinEngine {
+	if engine != piEngine && engine != codexEngine && engine != builtinEngine {
 		return
 	}
 	var current codexModel
@@ -84,7 +84,7 @@ func (a *app) aiModelControls(c *ui.Context, p *aiSession, engine string) {
 				current = m
 			}
 		}
-	} else {
+	} else if engine == builtinEngine {
 		prefs := a.prefs
 		prefs.Engine = engine
 		prefs.choice = p.choice
@@ -97,37 +97,39 @@ func (a *app) aiModelControls(c *ui.Context, p *aiSession, engine string) {
 	}
 	changed := func() { p.dirty = true; p.focusPrompt = true }
 	ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
-		action(c, "ai-profile", label+" ⌄", nil).MaxWidth(185).MinWidth(0).FontSize(12).Padding(0, 6).Label("选择模型").Tooltip("选择模型 · " + label).Menu(func(menu *ui.Menu) {
-			pick := func(id, name string, model codexModel) {
-				if menu.Item(name).Checked(p.choice.Model == id).Chosen() {
-					p.choice.Model = id
-					if !model.supports(p.choice.Effort) {
-						p.choice.Effort = ""
-					}
-					changed()
-				}
-			}
-			pick("", "默认模型", codexModel{})
-			if engine == codexEngine {
-				for _, m := range a.ai.catalog.Models {
-					if m.Visibility == "list" && codexID.MatchString(m.Slug) {
-						pick(m.Slug, m.Slug, m)
+		if engine != piEngine {
+			action(c, "ai-profile", label+" ⌄", nil).MaxWidth(185).MinWidth(0).FontSize(12).Padding(0, 6).Label("选择模型").Tooltip("选择模型 · " + label).Menu(func(menu *ui.Menu) {
+				pick := func(id, name string, model codexModel) {
+					if menu.Item(name).Checked(p.choice.Model == id).Chosen() {
+						p.choice.Model = id
+						if !model.supports(p.choice.Effort) {
+							p.choice.Effort = ""
+						}
+						changed()
 					}
 				}
-				menu.Separator()
-				if menu.Item("刷新模型列表").Chosen() {
-					a.ai.catalog = loadCodexCatalog()
-					p.focusPrompt = true
-					if len(a.ai.catalog.Models) == 0 {
-						a.notice = "请先登录 Codex 并运行一次，再刷新模型列表"
+				pick("", "默认模型", codexModel{})
+				if engine == codexEngine {
+					for _, m := range a.ai.catalog.Models {
+						if m.Visibility == "list" && codexID.MatchString(m.Slug) {
+							pick(m.Slug, m.Slug, m)
+						}
+					}
+					menu.Separator()
+					if menu.Item("刷新模型列表").Chosen() {
+						a.ai.catalog = loadCodexCatalog()
+						p.focusPrompt = true
+						if len(a.ai.catalog.Models) == 0 {
+							a.notice = "请先登录 Codex 并运行一次，再刷新模型列表"
+						}
+					}
+				} else {
+					for _, m := range a.prefs.Models {
+						pick(profileID(m), m.Name+" · "+m.Provider+"/"+m.Model, codexModel{})
 					}
 				}
-			} else {
-				for _, m := range a.prefs.Models {
-					pick(profileID(m), m.Name+" · "+m.Provider+"/"+m.Model, codexModel{})
-				}
-			}
-		})
+			})
+		}
 		if engine == builtinEngine {
 			return
 		}
