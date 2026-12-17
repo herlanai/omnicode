@@ -8,17 +8,17 @@
 
 ## 运行
 
-源码运行需要 Go 1.27.3+ 和 patch。当前构建脚本在临时工作区为 omnigo v0.1.16 应用长行渲染、终端光标计时和超大画面回退修复，不修改模块缓存，也无需本地 omnigo 仓库。直接使用 `go run` 会跳过此修复。
+源码运行需要 Go 1.27.3 或更高版本。omnigo v0.1.17 已包含长行渲染、终端光标计时和超大画面回退修复，可直接使用 Go 运行。
 
 ```sh
 go mod download
-bash scripts/go-editor.sh run .
+go run .
 ```
 
 ```sh
-bash scripts/go-editor.sh run . /path/to/project                    # 打开项目
-bash scripts/go-editor.sh run . --config-dir /tmp/omnicode-check /path/to/project # 使用独立配置目录
-bash scripts/go-editor.sh run . /path/to/project /path/to/main.go   # 同时打开文件
+go run . /path/to/project                    # 打开项目
+go run . --config-dir /tmp/omnicode-check /path/to/project # 使用独立配置目录
+go run . /path/to/project /path/to/main.go   # 同时打开文件
 make build                                 # bin/omnicode
 make bundle                                # 当前 Mac 架构：.app 和 .dmg
 make bundle-intel                          # Intel Mac（x86_64）
@@ -74,8 +74,8 @@ macOS 使用 ⌘，Windows / Linux 使用 Ctrl。
 ```sh
 go test ./...
 go vet ./...
-bash scripts/go-editor.sh run . -screenshot artifacts/editor.png . main.go
-bash scripts/go-editor.sh run . -preview -screenshot artifacts/markdown.png . README.md
+go run . -screenshot artifacts/editor.png . main.go
+go run . -preview -screenshot artifacts/markdown.png . README.md
 ```
 
 `-screenshot` 使用同一份原生 UI 的软件渲染器输出 PNG，不启动浏览器。输出目录需要预先创建。测试覆盖编辑和撤销、快速打开、Markdown 预览、侧栏、标签关闭，以及自动保存防抖、后台标签保存、保存冲突、CRLF、权限、符号链接、二进制和大文件拒绝。

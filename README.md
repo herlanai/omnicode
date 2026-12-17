@@ -8,22 +8,22 @@ omnicode is a native code editor for macOS. Its quiet, Codex-inspired layout bri
 
 ## Run from source
 
-Install Go 1.27.3 or later and `patch`. The wrapper applies fixes for long lines, terminal cursor timing, and oversized GPU frames to omnigo v0.1.16 in a temporary workspace. It leaves the module cache untouched and requires no local checkout of omnigo. Running `go run` directly skips these fixes.
+Install Go 1.27.3 or later. omnigo v0.1.17 includes the fixes for long lines, terminal cursor timing, and oversized GPU frames. You can run the application directly with Go.
 
 ```sh
 go mod download
-bash scripts/go-editor.sh run .
+go run .
 ```
 
 ```sh
 # Open a project
-bash scripts/go-editor.sh run . /path/to/project
+go run . /path/to/project
 
 # Use a separate configuration directory
-bash scripts/go-editor.sh run . --config-dir /tmp/omnicode-check /path/to/project
+go run . --config-dir /tmp/omnicode-check /path/to/project
 
 # Open a project and a file together
-bash scripts/go-editor.sh run . /path/to/project /path/to/main.go
+go run . /path/to/project /path/to/main.go
 
 make build         # bin/omnicode
 make bundle        # .app and .dmg for the current Mac
@@ -214,8 +214,8 @@ Use simple outline icons for toolbar actions. Keep descriptions in tooltips and 
 go test ./...
 go vet ./...
 mkdir -p artifacts
-bash scripts/go-editor.sh run . -screenshot artifacts/editor.png . main.go
-bash scripts/go-editor.sh run . -preview -screenshot artifacts/markdown.png . README.md
+go run . -screenshot artifacts/editor.png . main.go
+go run . -preview -screenshot artifacts/markdown.png . README.md
 ```
 
 The screenshot command uses the native UI's software renderer without launching a browser. The output directory must exist. Tests cover editing, undo, Quick Open, Markdown previews, sidebar controls, tab closing, autosave timing, background saves, conflicts, CRLF, permissions, symlinks, and rejection of binary or oversized files. Git tests use temporary repositories and local bare remotes.
