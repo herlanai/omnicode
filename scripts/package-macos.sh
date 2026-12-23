@@ -21,7 +21,7 @@ cp resources/mysql-LICENSE resources/edwards25519-LICENSE "$app/Contents/Resourc
 cp bin/omnicode.icns "$app/Contents/Resources/omnicodeIcon-v3.icns"
 omnigo_module=$(go list -m -f '{{.Dir}}' github.com/herlanai/omnigo)
 mkdir -p "$app/Contents/Resources/licenses"
-for dependency in github.com_liustack_sqlite@v0.1.7 github.com_mattn_go-sqlite3@v1.14.22 github.com_jinzhu_inflection@v1.0.0 github.com_jinzhu_now@v1.1.5 gorm.io_driver_sqlite@v1.6.0 gorm.io_gorm@v1.31.2 github.com_creack_pty@v1.1.24 github.com_ebitengine_purego@v0.11.1; do
+for dependency in github.com_liustack_sqlite@v0.1.7 github.com_mattn_go-sqlite3@v1.14.22 github.com_jinzhu_inflection@v1.0.0 github.com_jinzhu_now@v1.1.5 gorm.io_driver_sqlite@v1.6.0 gorm.io_gorm@v1.31.2 github.com_creack_pty@v1.1.24 github.com_ebitengine_purego@v0.11.1 github.com_go-text_typesetting@v0.3.6-0.20261216161946-8e486eb17925 github.com_godbus_dbus_v5@v5.2.2; do
   ditto "$omnigo_module/omniui/plugins/licenses/$dependency" "$app/Contents/Resources/licenses/$dependency"
 done
 ditto "$omnigo_module/omniui/baseui/fonts/inter/OFL.txt" "$app/Contents/Resources/licenses/Inter-OFL.txt"

@@ -6,7 +6,7 @@ require (
 	github.com/ebitengine/purego v0.11.1
 	github.com/go-sql-driver/mysql v1.8.1
 	github.com/herlanai/omnifuse v0.0.4
-	github.com/herlanai/omnigo v0.1.17
+	github.com/herlanai/omnigo v0.1.18
 	github.com/pmezard/go-difflib v1.0.0
 	github.com/xuri/excelize/v2 v2.11.0
 	github.com/yuin/goldmark v1.8.5
@@ -17,6 +17,8 @@ require (
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/creack/pty v1.1.24 // indirect
+	github.com/go-text/typesetting v0.3.6-0.20261216161946-8e486eb17925 // indirect
+	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/herlanai/omnix v0.1.6 // indirect
 	github.com/jezek/xgb v1.1.1 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect

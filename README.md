@@ -8,7 +8,7 @@ omnicode is a native code editor for macOS. Its quiet, Codex-inspired layout bri
 
 ## Run from source
 
-Install Go 1.27.3 or later. omnigo v0.1.17 includes the fixes for long lines, terminal cursor timing, and oversized GPU frames. You can run the application directly with Go.
+Install Go 1.27.3 or later. omnigo v0.1.18 includes the fixes for long lines, terminal cursor timing, and oversized GPU frames. You can run the application directly with Go.
 
 ```sh
 go mod download
